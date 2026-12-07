@@ -71,6 +71,92 @@ const SUBURB_TYPES = new Set([
   'housing_estate'
 ]);
 
+const NON_POSSESSIVE_S = new Set([
+  'this', 'that', 'west', 'east', 'north', 'south', 'less', 'more', 'most',
+  'pass', 'cross', 'hills', 'falls', 'woods', 'parks', 'downs', 'fields',
+  'acres', 'gates', 'roads', 'lanes', 'lands', 'towns', 'mills', 'wells',
+  'class', 'glass', 'grass', 'moss', 'ness', 'press', 'stress', 'paris',
+  'wales', 'leeds', 'wells', 'bath', 'york', 'mass', 'plus', 'los', 'las',
+  'des', 'les', 'dos', 'das'
+]);
+
+const GOOD_PLACE_TYPES = new Set([
+  'city', 'town', 'suburb', 'neighbourhood', 'neighborhood', 'quarter',
+  'borough', 'city_district', 'village', 'station', 'subway', 'park',
+  'national_park', 'nature_reserve', 'forest', 'observatory', 'island',
+  'administrative', 'municipality', 'locality'
+]);
+
+const NOISE_PLACE_TYPES = new Set([
+  'residential', 'retail', 'commercial', 'industrial', 'shop', 'house',
+  'building', 'bus_stop', 'platform', 'cycleway', 'footway', 'path',
+  'service', 'unclassified', 'tertiary', 'secondary', 'primary', 'road',
+  'trunk', 'motorway', 'living_street', 'pedestrian', 'apartments', 'yes'
+]);
+
+const ROAD_QUERY_RE = /\b(road|rd|street|st\.|avenue|ave|lane|ln|close|way|drive|dr|place|pl|crescent|terrace|mews)\b/i;
+
+function isBarePlaceQuery(q) {
+  if (/^\d/.test(q)) return false; // street number
+  if (/^[A-Z]{1,2}\d[A-Z\d]?\s+\d[A-Z]{2}$/i.test(q)) return false; // UK postcode
+  if (ROAD_QUERY_RE.test(q)) return false;
+  return true;
+}
+
+/**
+ * Generate a possessive or punctuation variant for queries missing apostrophes
+ * (e.g. "kings cross" -> "king's cross", "shepherds bush" -> "shepherd's bush",
+ * "elephant and castle" -> "elephant & castle"). Returns null if no variant applies.
+ */
+export function buildQueryVariant(q) {
+  if (!q || q.includes("'") || q.includes('’')) return null;
+  if (/^[A-Z]{1,2}\d[A-Z\d]?\s+\d[A-Z]{2}$/i.test(q)) return null;
+
+  const words = q.split(' ');
+  if (words.length >= 2) {
+    // Try possessive on a non-final word ending in 's' (length >= 4, not a common non-possessive word)
+    for (let i = 0; i < words.length - 1; i++) {
+      const w = words[i];
+      const lower = w.toLowerCase();
+      if (lower.length >= 4 && /^[a-z]+s$/.test(lower) && !NON_POSSESSIVE_S.has(lower)) {
+        const copy = [...words];
+        copy[i] = `${w.slice(0, -1)}'s`;
+        return copy.join(' ');
+      }
+    }
+    // "&" <-> "and"
+    if (/\band\b/i.test(q)) {
+      return q.replace(/\band\b/i, '&');
+    }
+    if (q.includes('&')) {
+      return q.replace(/\s*&\s*/g, ' and ');
+    }
+    // Leading "st " -> "saint "
+    if (/^st\s+/i.test(q)) {
+      return q.replace(/^st\s+/i, 'saint ');
+    }
+  }
+  return null;
+}
+
+function approxKm(lat1, lon1, lat2, lon2) {
+  const dLat = (lat2 - lat1) * 111.32;
+  const avgLatRad = ((lat1 + lat2) * 0.5 * Math.PI) / 180;
+  const dLon = (lon2 - lon1) * 111.32 * Math.cos(avgLatRad);
+  return Math.hypot(dLat, dLon);
+}
+
+function normalizePrimaryName(name) {
+  return String(name || '')
+    .split(',')[0]
+    .toLowerCase()
+    .replace(/['’`]/g, '')
+    .replace(/^city of\s+/, '')
+    .replace(/^london borough of\s+/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function round4(n) {
   return Math.round(n * 10000) / 10000;
 }
@@ -356,39 +442,85 @@ async function searchNominatim(query, options = {}, countryCodes = null) {
         countryCode: (r.address?.country_code || '').toLowerCase(),
         importance: Number.isFinite(Number(r.importance)) ? Number(r.importance) : 0.2,
         placeRank: typeof r.place_rank === 'number' ? r.place_rank : 20,
+        type: (r.type || '').toLowerCase(),
+        category: (r.category || '').toLowerCase(),
+        addrType: (r.addresstype || '').toLowerCase(),
         sky: guessSkyFromNominatim(r)
       }))
       .filter((r) => isValidCoord(r.lat, r.lon));
   }, minIntervalMs);
 }
 
-function rankAndDedupe(items, hintSet) {
+function placeTypeAdjustment(item, barePlace) {
+  if (!barePlace) return 0;
+  const t = item.type || '';
+  const c = item.category || '';
+  const a = item.addrType || '';
+  if (
+    GOOD_PLACE_TYPES.has(t) ||
+    GOOD_PLACE_TYPES.has(a) ||
+    c === 'boundary' ||
+    c === 'place' ||
+    (c === 'railway' && t === 'station') ||
+    (c === 'leisure' && t === 'park')
+  ) {
+    return 0.08;
+  }
+  if (
+    NOISE_PLACE_TYPES.has(t) ||
+    NOISE_PLACE_TYPES.has(a) ||
+    c === 'highway' ||
+    c === 'shop' ||
+    (c === 'amenity' && t !== 'observatory') ||
+    c === 'landuse'
+  ) {
+    return -0.14;
+  }
+  return 0;
+}
+
+function rankAndDedupe(items, hintSet, barePlace = true) {
   const scored = items.map((item) => {
     const inHint = hintSet && item.countryCode && hintSet.has(item.countryCode);
-    // Modest same-country boost (+0.18) puts local Richmonds/parks ahead of foreign peers
+    // Modest same-country boost (+0.22) puts UK districts/stations/parks ahead of obscure foreign matches
     // while never burying major world cities/islands like Paris, Sydney, or Tenerife.
-    const rankScore = (item.importance ?? 0.2) + (inHint ? 0.18 : 0) - (item.placeRank ?? 20) * 0.002;
+    const typeAdj = placeTypeAdjustment(item, barePlace);
+    const rankScore =
+      (item.importance ?? 0.2) +
+      (inHint ? 0.22 : 0) +
+      typeAdj -
+      (item.placeRank ?? 20) * 0.002;
     return { item, rankScore };
   });
 
   scored.sort((a, b) => b.rankScore - a.rankScore);
 
-  const seenNames = new Set();
-  const out = [];
+  const kept = [];
   for (const { item } of scored) {
-    const key = item.name.toLowerCase();
-    if (seenNames.has(key)) continue;
-    seenNames.add(key);
-    out.push({
-      name: item.name,
+    const lowerName = item.name.toLowerCase();
+    const prim = normalizePrimaryName(item.name);
+    const isDup = kept.some(
+      (k) =>
+        k.lowerName === lowerName ||
+        (k.prim === prim && approxKm(k.lat, k.lon, item.lat, item.lon) <= 5)
+    );
+    if (isDup) continue;
+    kept.push({
+      lowerName,
+      prim,
       lat: item.lat,
       lon: item.lon,
-      country: item.country,
-      sky: item.sky
+      result: {
+        name: item.name,
+        lat: item.lat,
+        lon: item.lon,
+        country: item.country,
+        sky: item.sky
+      }
     });
-    if (out.length >= 5) break;
+    if (kept.length >= 5) break;
   }
-  return out;
+  return kept.map((k) => k.result);
 }
 
 function estimateOpenMeteoImportance(r) {
@@ -453,6 +585,9 @@ async function searchOpenMeteo(query, options = {}) {
         countryCode: (r.country_code || '').toLowerCase(),
         importance: estimateOpenMeteoImportance(r),
         placeRank: 16,
+        type: 'city',
+        category: 'place',
+        addrType: 'city',
         sky: guessSkyFromOpenMeteo(r)
       };
     })
@@ -492,8 +627,17 @@ export async function geocode(query, options = {}) {
 
   const countryCodes = normalizeCountryCodes(options);
   const hintSet = countryCodes ? new Set(countryCodes.split(',')) : null;
+  const barePlace = isBarePlaceQuery(q);
+  const variant = buildQueryVariant(q);
 
-  // 1. Worldwide Nominatim query, with one retry on failure (respecting the 1 req/s rate limit)
+  // Budget: at most 3 Nominatim requests total (each rate-limited at 1 req/s).
+  let nomCalls = 0;
+  const runNom = async (term, cc) => {
+    nomCalls++;
+    return searchNominatim(term, options, cc);
+  };
+
+  // 1. Worldwide Nominatim query, with one retry on failure
   let worldRows = [];
   let worldOk = false;
   let usedOpenMeteo = false;
@@ -501,7 +645,7 @@ export async function geocode(query, options = {}) {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      worldRows = await searchNominatim(q, options, null);
+      worldRows = await runNom(q, null);
       worldOk = true;
       break;
     } catch (err) {
@@ -528,38 +672,57 @@ export async function geocode(query, options = {}) {
     );
   }
 
-  // 3. If a countryHint was given, worldwide had no matches in that country, and the top match
-  // is not a major world landmark (importance < 0.6), do one country-biased query and merge.
-  let combined = worldRows;
-  if (hintSet) {
-    const hasHintMatch = worldRows.some((r) => r.countryCode && hintSet.has(r.countryCode));
-    const topImportance = worldRows.length ? Math.max(...worldRows.map((r) => r.importance ?? 0)) : 0;
-    if (!hasHintMatch && topImportance < 0.6) {
-      try {
-        const localRows = await searchNominatim(q, options, countryCodes);
-        if (localRows.length > 0) {
-          combined = [...worldRows, ...localRows];
-        }
-      } catch {
-        // Keep worldwide results
-      }
+  let combined = [...worldRows];
+
+  const hasStrongHintMatch = (rows) =>
+    Boolean(
+      hintSet &&
+      rows.some(
+        (r) =>
+          r.countryCode &&
+          hintSet.has(r.countryCode) &&
+          (r.importance ?? 0) >= 0.45 &&
+          placeTypeAdjustment(r, barePlace) >= 0
+      )
+    );
+
+  const topImp = (rows) => (rows.length ? Math.max(...rows.map((r) => r.importance ?? 0)) : 0);
+
+  // 3. Possessive / punctuation variant (e.g. "kings cross" -> "king's cross", "elephant and castle" -> "elephant & castle")
+  // Only issue when the first response lacks a strong match (and within the 3-request Nominatim cap).
+  if (variant && nomCalls < 3 && !hasStrongHintMatch(combined) && topImp(combined) < 0.65) {
+    try {
+      const varRows = await runNom(variant, null);
+      if (varRows.length > 0) combined = [...combined, ...varRows];
+    } catch {
+      // Non-fatal; keep existing results
+    }
+  }
+
+  // 4. Country-biased Nominatim query if countryHint was given and we still lack a strong local match
+  // and no major world landmark (importance >= 0.65) already dominates.
+  if (hintSet && nomCalls < 3 && !hasStrongHintMatch(combined) && topImp(combined) < 0.65) {
+    try {
+      const localTerm = variant && combined.every((r) => !hintSet.has(r.countryCode)) ? variant : q;
+      const localRows = await runNom(localTerm, countryCodes);
+      if (localRows.length > 0) combined = [...combined, ...localRows];
+    } catch {
+      // Non-fatal; keep existing results
+    }
+  }
+
+  // 5. Merge Open-Meteo worldwide results when Nominatim's top results are weak (< 0.5) or empty
+  if (!usedOpenMeteo && (combined.length === 0 || topImp(combined) < 0.5)) {
+    try {
+      const omRows = await searchOpenMeteo(q, options);
+      if (omRows.length > 0) combined = [...combined, ...omRows];
+    } catch {
+      // Worldwide Nominatim already succeeded, so returning its results (or []) is truthful
     }
   }
 
   if (combined.length > 0) {
-    return rankAndDedupe(combined, hintSet);
-  }
-
-  // 4. If Nominatim succeeded with [], try Open-Meteo once before returning []
-  if (!usedOpenMeteo) {
-    try {
-      const omRows = await searchOpenMeteo(q, options);
-      if (omRows.length > 0) {
-        return rankAndDedupe(omRows, hintSet);
-      }
-    } catch {
-      // Nominatim already succeeded with [], so returning [] is truthful
-    }
+    return rankAndDedupe(combined, hintSet, barePlace);
   }
 
   return [];
