@@ -47,6 +47,11 @@
 
   --popup-w: 360px;
   --popup-max-h: 600px;
+
+  /* Motion: one entrance curve, transform/opacity only */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 110ms;
+  --dur-enter: 280ms;
 }
 
 /* Optional light theme: paper and ink, same accent. */

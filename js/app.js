@@ -7,8 +7,8 @@
 
 import { geocode, getForecast } from '../engine/index.js';
 import * as geo from '../engine/geocode.js';
-import { dateParts, tonightDate, local, shortName } from './util.js';
-import { dial, hourGrid, darkWeeks } from './draw.js';
+import { clamp, dateParts, tonightDate, local, time, num, shortName, noNight } from './util.js';
+import { dial, hourGrid, darkWeeks, GEOM, DIAL_W, DIAL_H } from './draw.js';
 import * as view from './view.js';
 import { eventFor, buildIcs, icsName, placeUrl } from './calendar.js';
 
@@ -17,13 +17,12 @@ const SKIES = ['city', 'suburb', 'rural', 'dark'];
 const GEARS = ['any', 'phone', 'camera', 'smart-telescope', 'telescope'];
 const FRESH_MS = 30 * 60 * 1000;      // on opening the page: refresh a saved forecast older than this
 const STALE_MS = 60 * 60 * 1000;      // on coming back to an open tab: refresh if older than this
-
-/* ---------- storage: never let a full or blocked localStorage break the page ---------- */
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const store = {
   get(key) { try { const v = localStorage.getItem('starry.' + key); return v ? JSON.parse(v) : null; } catch { return null; } },
-  set(key, value) { try { localStorage.setItem('starry.' + key, JSON.stringify(value)); } catch { /* private mode or full */ } },
-  del(key) { try { localStorage.removeItem('starry.' + key); } catch { /* ignore */ } }
+  set(key, value) { try { localStorage.setItem('starry.' + key, JSON.stringify(value)); } catch {  } },
+  del(key) { try { localStorage.removeItem('starry.' + key); } catch {  } }
 };
 
 function cleanPlace(p) {
@@ -36,8 +35,6 @@ function cleanPlace(p) {
 }
 const samePlace = (a, b) => !!a && !!b && Math.abs(a.lat - b.lat) < 0.002 && Math.abs(a.lon - b.lon) < 0.002;
 
-/* ---------- state ---------- */
-
 const S = {
   place: null,          // the place on screen
   saved: null,          // the place this browser remembers
@@ -47,7 +44,8 @@ const S = {
   status: 'idle',       // idle | loading | refreshing | ready
   error: null,          // null | 'offline' | 'service'
   setup: { open: false, query: '', results: null, error: '', busy: '' },
-  why: false, openNight: null, draw: false,
+  sel: 0,               // which night is on stage (0 = tonight)
+  why: false, outlook: false, draw: false,
   tonight: '', today: '', late: false,   // late = after midnight, during the night that began yesterday
   req: 0
 };
@@ -55,7 +53,6 @@ const S = {
 const skyFor = (place) => (S.settings.sky === 'auto' ? (place && place.sky) || 'suburb' : S.settings.sky);
 const cacheKey = (place) => place.lat + ',' + place.lon + '|' + skyFor(place) + '|' + S.settings.gear;
 
-/** Drop nights that have already passed from a saved forecast; null if nothing is left. */
 function trim(fc, now = new Date()) {
   if (!fc || !fc.location || !Array.isArray(fc.nights)) return null;
   const tz = fc.location.timezone;
@@ -75,8 +72,6 @@ function setClock() {
   S.today = p.day + ' ' + p.dd + ' ' + p.mon;
   try { S.late = local(new Date(), tz).h < 7 && S.tonight === iso; } catch { S.late = false; }
 }
-
-/* ---------- rendering ---------- */
 
 let drawQueued = false;
 function drawAll() {
@@ -109,14 +104,28 @@ function renderSetup(keepFocus) {
   const active = document.activeElement;
   const hadInput = keepFocus && active && active.id === 'q';
   const hadRadio = keepFocus && active && active.type === 'radio' ? active.name + ':' + active.value : null;
-  if (S.place && S.setup.open) { el.hidden = false; el.innerHTML = view.setupPanel(S); }
-  else { el.hidden = true; el.innerHTML = ''; }
+  if (S.place && S.setup.open) {
+    const wasHidden = el.hidden;
+    el.hidden = false;
+    el.innerHTML = view.setupPanel(S);
+    if (wasHidden && !reducedMotion()) triggerReveal(el.firstElementChild);
+  } else {
+    el.hidden = true;
+    el.innerHTML = '';
+  }
   if (hadInput) focusQuery();
   if (hadRadio) {
     const [n, v] = hadRadio.split(':');
     const r = el.querySelector('input[name="' + n + '"][value="' + v + '"]');
     if (r) r.focus();
   }
+}
+
+function triggerReveal(el) {
+  if (!el || reducedMotion()) return;
+  el.classList.remove('is-revealing');
+  void el.offsetWidth;
+  el.classList.add('is-revealing');
 }
 
 function renderMain(keepFocus) {
@@ -126,7 +135,9 @@ function renderMain(keepFocus) {
   if (keepFocus && active && main.contains(active)) {
     if (active.id === 'q') refocus = '#q';
     else if (active.dataset && active.dataset.action) {
-      refocus = '[data-action="' + active.dataset.action + '"]' + (active.dataset.index != null ? '[data-index="' + active.dataset.index + '"]' : '');
+      refocus = '[data-action="' + active.dataset.action + '"]' +
+        (active.dataset.index != null ? '[data-index="' + active.dataset.index + '"]' : '') +
+        (active.dataset.dir != null ? '[data-dir="' + active.dataset.dir + '"]' : '');
     }
   }
   setClock();
@@ -138,12 +149,24 @@ function renderMain(keepFocus) {
   main.innerHTML = html;
   document.documentElement.dataset.state = state;
   drawAll();
+  if (S.draw && !reducedMotion()) schedulePowerCleanup();
   if (refocus) {
     const el = main.querySelector(refocus);
     if (el) { el.focus({ preventScroll: true }); if (el.id === 'q') el.setSelectionRange(el.value.length, el.value.length); }
   }
   S.draw = false;
   setHead();
+}
+
+let powerTimer = 0, stepTimer = 0;
+function schedulePowerCleanup() {
+  clearTimeout(powerTimer);
+  powerTimer = setTimeout(() => {
+    const st = $('stage');
+    if (st) st.classList.remove('is-power-on');
+    const wk = document.querySelector('.week.is-power-on');
+    if (wk) wk.classList.remove('is-power-on');
+  }, 1550);
 }
 
 function render(keepFocus) {
@@ -182,7 +205,305 @@ function focusQuery() {
   if (q) { q.focus({ preventScroll: true }); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
-/* ---------- the URL ---------- */
+function pickNight(nextIndex, opts = {}) {
+  const fc = S.forecast;
+  if (!fc || !fc.nights.length) return;
+  const i = clamp(nextIndex, 0, fc.nights.length - 1);
+  if (i === S.sel) return;
+  const dir = i > S.sel ? 1 : -1;
+  S.sel = i;
+
+  const stageEl = $('stage');
+  if (!stageEl) { renderMain(false); return; }
+
+  stageEl.dataset.night = String(i);
+  stageEl.innerHTML = view.stage(S);
+  stageEl.classList.remove('is-power-on', 'is-step-next', 'is-step-prev');
+  clearTimeout(stepTimer);
+  if (!reducedMotion()) {
+    void stageEl.offsetWidth;
+    stageEl.classList.add(dir > 0 ? 'is-step-next' : 'is-step-prev');
+    stepTimer = setTimeout(() => { stageEl.classList.remove('is-step-next', 'is-step-prev'); }, 480);
+  }
+
+  for (const li of document.querySelectorAll('.nights > .night')) {
+    const btn = li.querySelector('.row[data-index]');
+    if (!btn) continue;
+    const on = Number(btn.dataset.index) === i;
+    li.classList.toggle('is-open', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  drawAll();
+
+  if (opts.focusStep) {
+    const target = stageEl.querySelector('.step-btn[data-dir="' + opts.focusStep + '"]');
+    if (target && target.getAttribute('aria-disabled') !== 'true') {
+      target.focus({ preventScroll: true });
+    } else {
+      const alt = stageEl.querySelector('.step-btn:not([aria-disabled="true"])');
+      if (alt) alt.focus({ preventScroll: true });
+    }
+  }
+  say(view.spoken(S));
+}
+
+const LENS_SIGMA = 27;                // tight circular bubble spread in SVG units
+const LENS_CUTOFF_SQ = 64 * 64;       // keep the rest of the sky band calm and undistorted
+const LENS_INV_2S2 = 1 / (2 * LENS_SIGMA * LENS_SIGMA);
+const LENS_PUSH = 3.2;                // subtle radial bubble push-out so dots never touch
+
+function dialData(fig) {
+  const fc = S.forecast;
+  if (!fc || !fig) return null;
+  const idx = Number(fig.dataset.night);
+  const night = idx >= 0 ? fc.nights[idx] : null;
+  if (!night || !night.hourly || night.hourly.length < 2 || night.noData || noNight(night)) return null;
+  return { night, tz: fc.location.timezone, hourly: night.hourly };
+}
+
+function formatHourReadout(h, tz) {
+  const clk = time(h.time, tz);
+  const cloud = typeof h.cloud === 'number' && isFinite(h.cloud) ? 'Cloud ' + Math.round(h.cloud) + '%' : 'Cloud –';
+  const moon = h.moonUp ? 'Moon up' : 'Moon down';
+  return clk + ' · ' + cloud + ' · ' + moon;
+}
+
+function ensureDots(fig) {
+  const svg = fig.querySelector('.dial-svg');
+  if (!svg) return null;
+  if (fig._dots && fig._dotsSvg === svg) return fig._dots;
+  const dots = [];
+  for (const el of svg.querySelectorAll('.dots circle')) {
+    const cx = parseFloat(el.getAttribute('cx')) || 0;
+    const cy = parseFloat(el.getAttribute('cy')) || 0;
+    const baseR = parseFloat(el.getAttribute('r')) || 0.75;
+    const isSpeck = el.classList.contains('d-speck');
+    const isOut = el.classList.contains('d-out');
+    el.style.transformOrigin = cx + 'px ' + cy + 'px';
+    dots.push({ el, cx, cy, baseR, isSpeck, isOut, minDist: 99, maxScale: 1, dirty: false });
+  }
+
+  const n = dots.length;
+  for (let i = 0; i < n; i++) {
+    const a = dots[i];
+    let best = 9999;
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const b = dots[j];
+      const dx = a.cx - b.cx, dy = a.cy - b.cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < best) best = d2;
+    }
+    a.minDist = Math.sqrt(best);
+
+    const desired = a.isSpeck ? 2.65 : a.baseR < 1.8 ? 1.48 : 1.18;
+    const safeR = Math.max(a.baseR * 1.08, (a.minDist * (1 + LENS_PUSH / LENS_SIGMA * 0.7) - 1.35) / 2);
+    a.maxScale = Math.min(desired, safeR / a.baseR);
+  }
+  fig._dots = dots;
+  fig._dotsSvg = svg;
+  return dots;
+}
+
+function updateReadout(fig, t, hourIndex) {
+  const data = dialData(fig);
+  if (!data) return null;
+  const { hourly, tz } = data;
+  const t0 = +new Date(hourly[0].time);
+  const t1 = +new Date(hourly[hourly.length - 1].time);
+  const spanMs = Math.max(1, t1 - t0);
+
+  let idx = hourIndex;
+  let pos = t;
+  if (idx == null) {
+    const T = t0 + clamp(t, 0, 1) * spanMs;
+    idx = 0;
+    let best = Infinity;
+    for (let k = 0; k < hourly.length; k++) {
+      const d = Math.abs(+new Date(hourly[k].time) - T);
+      if (d < best) { best = d; idx = k; }
+    }
+  } else {
+    idx = clamp(idx, 0, hourly.length - 1);
+    pos = clamp((+new Date(hourly[idx].time) - t0) / spanMs, 0, 1);
+  }
+
+  const h = hourly[idx];
+  fig._hourIdx = idx;
+  const text = formatHourReadout(h, tz);
+  fig.setAttribute('aria-valuenow', String(idx));
+  fig.setAttribute('aria-valuetext', text);
+
+  const base = fig.nextElementSibling;
+  if (base && base.classList.contains('base')) {
+    base.classList.add('is-reading');
+    const out = base.querySelector('.read');
+    if (out && out.textContent !== text) out.textContent = text;
+  }
+  return pos;
+}
+
+function resetDots(fig) {
+  const dots = fig._dots;
+  if (!dots) return;
+  for (let i = 0; i < dots.length; i++) {
+    const d = dots[i];
+    if (d.dirty) {
+      d.el.style.transform = '';
+      d.el.style.opacity = '';
+      d.dirty = false;
+    }
+  }
+}
+
+function tickLens(fig) {
+  const L = fig._lens;
+  if (!L) return;
+  L.raf = 0;
+  if (!fig.isConnected) { resetDots(fig); return; }
+
+  const dots = ensureDots(fig);
+  const svg = fig.querySelector('.dial-svg');
+  const scan = svg && svg.querySelector('.scan');
+
+  L.x += (L.tx - L.x) * 0.20;
+  L.y += (L.ty - L.y) * 0.20;
+  L.s += (L.ts - L.s) * 0.20;
+
+  if (scan && L.s > 0.005) {
+    const a = Math.atan2(Math.max(0, GEOM.CY - L.y), L.x - GEOM.CX);
+    const t = clamp(1 - a / Math.PI, 0, 1);
+    scan.style.transform = 'rotate(' + ((t - 0.5) * 180).toFixed(2) + 'deg)';
+  }
+
+  if (dots) {
+    const lx = L.x, ly = L.y, ls = L.s;
+    for (let i = 0; i < dots.length; i++) {
+      const d = dots[i];
+      const dx = d.cx - lx, dy = d.cy - ly;
+      const d2 = dx * dx + dy * dy;
+      if (ls > 0.005 && d2 < LENS_CUTOFF_SQ) {
+        const w = Math.exp(-d2 * LENS_INV_2S2) * ls;
+        const sc = 1 + (d.maxScale - 1) * w;
+        let tx = 0, ty = 0;
+        if (d2 > 0.25) {
+          const dist = Math.sqrt(d2);
+          const push = LENS_PUSH * (dist / LENS_SIGMA) * w;
+          tx = (dx / dist) * push;
+          ty = (dy / dist) * push;
+        }
+        d.el.style.transform = 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + sc.toFixed(3) + ')';
+        if (d.isOut) d.el.style.opacity = (0.42 + 0.58 * w).toFixed(3);
+        d.dirty = true;
+      } else if (d.dirty) {
+        d.el.style.transform = '';
+        d.el.style.opacity = '';
+        d.dirty = false;
+      }
+    }
+  }
+
+  const settled = Math.abs(L.tx - L.x) < 0.15 && Math.abs(L.ty - L.y) < 0.15 && Math.abs(L.ts - L.s) < 0.004;
+  if (!settled) {
+    L.raf = requestAnimationFrame(() => tickLens(fig));
+  } else if (L.ts === 0) {
+    L.s = 0;
+    resetDots(fig);
+  }
+}
+
+function startLens(fig, tx, ty, t, hourIndex) {
+  fig.classList.add('is-scanning');
+  const pos = updateReadout(fig, t, hourIndex);
+  const svg = fig.querySelector('.dial-svg');
+  const scan = svg && svg.querySelector('.scan');
+
+  if (reducedMotion()) {
+    if (scan && pos != null) scan.style.transform = 'rotate(' + ((pos - 0.5) * 180).toFixed(2) + 'deg)';
+    return;
+  }
+
+  if (!fig._lens) fig._lens = { x: tx, y: ty, tx, ty, s: 0, ts: 1, raf: 0 };
+  const L = fig._lens;
+  if (L.s < 0.01) { L.x = tx; L.y = ty; }   // snap center on first entry so it blooms in place
+  L.tx = tx; L.ty = ty; L.ts = 1;
+  if (!L.raf) L.raf = requestAnimationFrame(() => tickLens(fig));
+}
+
+function clearScan(fig) {
+  if (!fig) return;
+  fig.classList.remove('is-scanning');
+  fig._hourIdx = null;
+  fig.setAttribute('aria-valuetext', 'Not reading');
+  const base = fig.nextElementSibling;
+  if (base && base.classList.contains('base')) {
+    base.classList.remove('is-reading');
+    const out = base.querySelector('.read');
+    if (out) out.textContent = '';
+  }
+  const L = fig._lens;
+  if (L) {
+    if (reducedMotion()) {
+      if (L.raf) { cancelAnimationFrame(L.raf); L.raf = 0; }
+      L.s = 0; L.ts = 0;
+      resetDots(fig);
+    } else if (L.s > 0.004) {
+      L.ts = 0;
+      if (!L.raf) L.raf = requestAnimationFrame(() => tickLens(fig));
+    }
+  }
+}
+
+function handleDialPointer(fig, clientX, clientY) {
+  if (!dialData(fig)) return;
+  const svg = fig.querySelector('.dial-svg');
+  if (!svg) return;
+  const rect = svg.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const x = ((clientX - rect.left) / rect.width) * DIAL_W;
+  const y = ((clientY - rect.top) / rect.height) * DIAL_H;
+  const dx = x - GEOM.CX;
+  const dy = GEOM.CY - y;
+  const dist = Math.hypot(dx, dy);
+  if (dy < -8 || dist < GEOM.R0 - 20 || dist > GEOM.R_TICK + 24) {
+    clearScan(fig);
+    return;
+  }
+  const a = Math.atan2(Math.max(0, dy), dx);
+  const t = clamp(1 - a / Math.PI, 0, 1);
+  startLens(fig, x, y, t, null);
+}
+
+document.addEventListener('pointermove', (e) => {
+  const fig = e.target.closest ? e.target.closest('.dial[data-night]') : null;
+  if (!fig) return;
+  if (e.pointerType === 'touch' && !fig._touching) return;
+  handleDialPointer(fig, e.clientX, e.clientY);
+}, { passive: true });
+
+document.addEventListener('pointerdown', (e) => {
+  const fig = e.target.closest ? e.target.closest('.dial[data-night]') : null;
+  if (!fig || !dialData(fig)) return;
+  if (e.pointerType === 'touch') fig._touching = true;
+  handleDialPointer(fig, e.clientX, e.clientY);
+}, { passive: true });
+
+document.addEventListener('pointerup', () => {
+  for (const fig of document.querySelectorAll('.dial[data-night]')) fig._touching = false;
+}, { passive: true });
+
+document.addEventListener('pointerout', (e) => {
+  const fig = e.target.closest ? e.target.closest('.dial[data-night]') : null;
+  if (!fig) return;
+  if (e.relatedTarget && fig.contains(e.relatedTarget)) return;
+  fig._touching = false;
+  if (document.activeElement !== fig) clearScan(fig);
+});
+
+document.addEventListener('blur', (e) => {
+  if (e.target && e.target.classList && e.target.classList.contains('dial')) clearScan(e.target);
+}, true);
 
 function readUrl() {
   const p = new URLSearchParams(location.search);
@@ -198,10 +519,8 @@ function writeUrl(place) {
   try {
     const url = place ? placeUrl(place, location.pathname) : location.pathname;
     if (url !== location.pathname + location.search) history.replaceState(null, '', url);
-  } catch { /* file:// or sandboxed */ }
+  } catch {  }
 }
-
-/* ---------- forecast ---------- */
 
 const signature = (fc) => JSON.stringify({ ...fc, generatedAt: 0 });
 
@@ -215,7 +534,7 @@ async function load() {
   if (!S.forecast) say('Reading the sky over ' + (place.name || 'your place') + '.');
   let fc = null, failed = false;
   try {
-    // seeing: false = skip 7Timer, which cannot be reached from a web page
+
     fc = await getForecast({ lat: place.lat, lon: place.lon, sky: skyFor(place), gear: S.settings.gear, seeing: false });
     if (!fc || !fc.location || !Array.isArray(fc.nights) || !fc.nights.length) throw new Error('empty forecast');
   } catch (err) {
@@ -237,7 +556,7 @@ async function load() {
   if (!S.viewing) store.set('forecast', { key, at: S.at, forecast: fc });
   if (changed) {
     S.draw = first;
-    if (S.openNight != null && S.openNight >= fc.nights.length) S.openNight = null;
+    if (S.sel >= fc.nights.length) S.sel = 0;
     try { render(true); }
     catch (err) { S.forecast = null; S.error = 'service'; render(true); return; }
   } else {
@@ -249,13 +568,12 @@ async function load() {
   if (first) say(v.answer + ' ' + (fc.nights[0].summary || ''));
 }
 
-/** Show a place. `save` remembers it on this device. */
 function show(place, save) {
   S.place = place;
   if (save) { S.saved = place; store.set('place', place); }
   S.viewing = !samePlace(S.saved, place);
   if (!S.viewing) S.place = S.saved;
-  S.forecast = null; S.at = 0; S.error = null; S.why = false; S.openNight = null;
+  S.forecast = null; S.at = 0; S.error = null; S.sel = 0; S.why = false; S.outlook = false;
   S.setup = { open: false, query: '', results: null, error: '', busy: '' };
   if (!S.viewing) {
     const c = store.get('forecast');
@@ -273,8 +591,6 @@ function show(place, save) {
   if (!S.forecast || Date.now() - S.at > FRESH_MS) load();
   else S.status = 'ready';
 }
-
-/* ---------- finding a place ---------- */
 
 async function search(query) {
   const q = String(query || '').trim().slice(0, 120);
@@ -302,18 +618,11 @@ async function search(query) {
   if (firstRow) firstRow.focus({ preventScroll: true });
 }
 
-/** Places in the visitor's own country come first: the browser's region (en-GB -> gb) is passed as a hint. */
 function searchOptions() {
   const lang = typeof navigator !== 'undefined' && typeof navigator.language === 'string' ? navigator.language : '';
   return /^[a-z]{2,3}[-_][A-Za-z]{2}$/.test(lang) ? { countryHint: lang, fetch: placeFetch } : { fetch: placeFetch };
 }
 
-/* OpenStreetMap's search only allows a web page to read its answer when the request says which
-   page it came from, but its cache hands the same stored answer to everyone asking the same
-   question in the same language. So if a program that is not a web page has just asked for
-   "Paris", a browser can be handed that copy and be refused it. Asking with a slightly
-   different (still English) language header gets a copy made for browsers, and one retry
-   covers the rare case where that copy is unreadable too. */
 const OSM_LANG = ['en,en;q=0.9', 'en,en;q=0.8'];
 async function placeFetch(url, init = {}) {
   if (!/^https:\/\/nominatim\.openstreetmap\.org\//.test(String(url))) return fetch(url, init);
@@ -372,8 +681,6 @@ function locate() {
   }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 });
 }
 
-/* ---------- calendar file ---------- */
-
 function downloadIcs(index) {
   const fc = S.forecast, night = fc && fc.nights[index];
   const ev = night && eventFor(night, S.place, fc);
@@ -389,8 +696,6 @@ function downloadIcs(index) {
   say('Calendar file downloaded.');
 }
 
-/* ---------- actions ---------- */
-
 const actions = {
   'toggle-setup'() {
     S.setup.open = !S.setup.open;
@@ -401,23 +706,60 @@ const actions = {
   },
   'open-setup'(el) {
     if (!S.setup.open) { S.setup.open = true; renderBar(); renderSetup(false); }
-    $('setup').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    $('setup').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
     const r = document.querySelector('#setup input[name="' + (el && el.dataset.focus === 'sky' ? 'sky' : 'gear') + '"]:checked');
     if (r) r.focus({ preventScroll: true });
   },
-  'toggle-why'() { S.why = !S.why; renderMain(true); },
-  'toggle-night'(el) {
-    const i = Number(el.dataset.index);
-    S.openNight = S.openNight === i ? null : i;
-    renderMain(false);
-    const btn = document.querySelector('.row[data-action="toggle-night"][data-index="' + i + '"]');
-    if (btn) btn.focus({ preventScroll: true });
-    if (S.openNight != null) {
-      const panel = $('night-' + i);
-      if (panel && panel.getBoundingClientRect().bottom > innerHeight) {
-        (matchMedia('(min-width: 1000px)').matches ? panel : btn).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      }
+  'toggle-why'(el) {
+    S.why = !S.why;
+    const box = $('why');
+    if (!box) { renderMain(true); return; }
+    el.setAttribute('aria-expanded', S.why ? 'true' : 'false');
+    el.textContent = '[' + (S.why ? '–' : '+') + '] Why';
+    if (S.why) {
+      box.innerHTML = view.whyBody(S);
+      box.hidden = false;
+      drawAll();
+      triggerReveal(box);
+    } else {
+      box.hidden = true;
+      box.innerHTML = '';
     }
+  },
+  'toggle-outlook'(el) {
+    S.outlook = !S.outlook;
+    const box = $('outlook-body');
+    if (!box) return;
+    el.setAttribute('aria-expanded', S.outlook ? 'true' : 'false');
+    el.textContent = '[' + (S.outlook ? '–' : '+') + '] Dark-moon weeks ahead';
+    if (S.outlook) {
+      box.innerHTML = view.outlookBody(S.forecast, S);
+      box.hidden = false;
+      drawAll();
+      triggerReveal(box);
+    } else {
+      box.hidden = true;
+      box.innerHTML = '';
+    }
+  },
+  'toggle-acc'(el) {
+    const open = el.getAttribute('aria-expanded') !== 'true';
+    const panel = $(el.getAttribute('aria-controls'));
+    el.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const mk = el.querySelector('.acc-mark');
+    if (mk) mk.textContent = open ? '[–]' : '[+]';
+    if (panel) {
+      panel.classList.toggle('is-open', open);
+      panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+      panel.inert = !open;
+    }
+  },
+  'pick-night'(el) {
+    pickNight(Number(el.dataset.index));
+  },
+  step(el) {
+    const dir = Number(el.dataset.dir);
+    if (dir) pickNight(S.sel + dir, { focusStep: dir });
   },
   'pick-place'(el) { const r = S.setup.results && S.setup.results[Number(el.dataset.index)]; if (r) show(r, true); },
   locate,
@@ -462,13 +804,68 @@ document.addEventListener('change', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && S.place && S.setup.open) actions['toggle-setup']();
+  if (e.key === 'Escape') {
+    if (S.place && S.setup.open) { actions['toggle-setup'](); return; }
+    if (document.activeElement && document.activeElement.classList.contains('dial')) {
+      clearScan(document.activeElement);
+      return;
+    }
+  }
+
+  if (document.activeElement && document.activeElement.classList.contains('dial')) {
+    const fig = document.activeElement;
+    const data = dialData(fig);
+    if (!data) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const max = data.hourly.length - 1;
+      const cur = fig._hourIdx;
+      let next;
+      if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = max;
+      else if (cur == null) next = e.key === 'ArrowRight' ? 0 : max;
+      else next = clamp(cur + (e.key === 'ArrowRight' ? 1 : -1), 0, max);
+      const t0 = +new Date(data.hourly[0].time), t1 = +new Date(data.hourly[max].time);
+      const t = clamp((+new Date(data.hourly[next].time) - t0) / Math.max(1, t1 - t0), 0, 1);
+      const a = Math.PI * (1 - t), rMid = (GEOM.R0 + GEOM.R_TICK) * 0.46;
+      startLens(fig, GEOM.CX + rMid * Math.cos(a), GEOM.CY - rMid * Math.sin(a), t, next);
+    }
+    return;
+  }
+
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (!S.forecast || S.setup.open) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    e.preventDefault();
+    pickNight(S.sel + (e.key === 'ArrowRight' ? 1 : -1));
+  }
 });
+
+let swipeStart = null;
+document.addEventListener('touchstart', (e) => {
+  if (!S.forecast || e.touches.length !== 1) { swipeStart = null; return; }
+  const t = e.touches[0];
+  if (!e.target.closest || !e.target.closest('#stage') || e.target.closest('.dial')) { swipeStart = null; return; }
+  swipeStart = { x: t.clientX, y: t.clientY, at: Date.now() };
+}, { passive: true });
+
+document.addEventListener('touchend', (e) => {
+  if (!swipeStart || !e.changedTouches.length) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - swipeStart.x;
+  const dy = t.clientY - swipeStart.y;
+  const dt = Date.now() - swipeStart.at;
+  swipeStart = null;
+  if (dt < 700 && Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    pickNight(S.sel + (dx < 0 ? 1 : -1));
+  }
+}, { passive: true });
 
 let resizeW = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== resizeW) { resizeW = innerWidth; queueDraw(); } });
 addEventListener('online', () => { if (S.place && S.error) { S.error = null; load(); } });
-/* keep "Updated … ago" honest while the page stays open, and notice when tonight has changed */
+
 function tickAge() {
   const up = $('updated');
   if (up && S.forecast) up.textContent = 'Updated ' + view.age(S.at || S.forecast.generatedAt);
@@ -476,10 +873,10 @@ function tickAge() {
 function checkFresh(returning) {
   if (!S.place || !S.forecast || S.status === 'loading' || S.status === 'refreshing') return;
   let tonight = null;
-  try { tonight = tonightDate(new Date(), S.forecast.location.timezone); } catch { /* unknown timezone: leave it */ }
+  try { tonight = tonightDate(new Date(), S.forecast.location.timezone); } catch {  }
   if (tonight && S.forecast.nights[0].date !== tonight) {       // the night on screen has passed
     S.forecast = trim(S.forecast);
-    S.why = false; S.openNight = null;
+    S.sel = 0; S.why = false; S.outlook = false;
     if (!S.forecast) S.at = 0;
     render(false);
     S.error = null;
@@ -490,8 +887,6 @@ setInterval(() => { tickAge(); if (document.visibilityState === 'visible') check
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { tickAge(); checkFresh(true); } });
 addEventListener('pageshow', (e) => { if (e.persisted) { tickAge(); checkFresh(true); } });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueDraw);
-
-/* ---------- start ---------- */
 
 async function boot() {
   const settings = store.get('settings');
@@ -507,7 +902,7 @@ async function boot() {
     renderBar(); renderMain(false);
     let results = [];
     try { results = (await geocode(url.q, searchOptions())).map(cleanPlaceWithCountry).filter(Boolean); } catch { results = []; }
-    if (results.length) { const keepQ = location.search; show(results[0], false); try { history.replaceState(null, '', location.pathname + keepQ); } catch { /* ignore */ } return; }
+    if (results.length) { const keepQ = location.search; show(results[0], false); try { history.replaceState(null, '', location.pathname + keepQ); } catch {  } return; }
     S.place = null; S.status = 'idle';
     S.setup.query = url.q;
     S.setup.error = navigator.onLine === false ? 'You are offline, so the place can’t be looked up.' : 'Couldn’t find “' + url.q + '”. Try a postcode or the nearest town.';
@@ -522,5 +917,5 @@ async function boot() {
 boot();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is a bonus */ }); });
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {  }); });
 }

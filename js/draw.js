@@ -12,14 +12,11 @@
 
 import { esc, clamp, lerp, f, pad2, num, hm, time, pct, unsure, noNight, obscuredHours, dateParts, addDays, daysBetween } from './util.js';
 
-/* ---------- sampling the hourly data ---------- */
-
-// How much sky you get: 0 (cloud, or still daylight) to 1 (clear and dark).
 const darkness = (sunAlt) => Math.pow(clamp((-num(sunAlt, -30) - 4) / 14, 0, 1), 1.5);
 const clear = (cloud) => { const c = 1 - clamp(num(cloud, 0), 0, 100) / 100; return c * c; };
 
 function sampler(hourly, hidden) {
-  // an hour of fog or rain hides the sky like solid cloud, whatever the cloud figures say
+
   if (hidden) hourly = hourly.map((h) => (hidden(h) ? { ...h, cloud: 100, cloudLow: 100, cloudMid: 100, cloudHigh: 100 } : h));
   const ts = hourly.map((h) => +new Date(h.time));
   const t0 = ts[0], t1 = ts[ts.length - 1], len = Math.max(1, t1 - t0);
@@ -41,8 +38,6 @@ function sampler(hourly, hidden) {
 
 const usable = (night) => (night && night.hourly && night.hourly.length > 1 ? night.hourly : null);
 
-/* ---------- the moon, drawn at its true phase in dots ---------- */
-
 function moonDots(cx, cy, R, phase, south) {
   const step = R / 5, c = Math.cos(2 * Math.PI * phase), waxing = phase < 0.5;
   let out = '';
@@ -53,7 +48,7 @@ function moonDots(cx, cy, R, phase, south) {
       const edge = Math.sqrt(Math.max(0, 1 - y * y));
       const sx = (waxing ? x : -x) * (south ? -1 : 1);
       const lit = sx > c * edge + 0.001;
-      out += '<circle cx="' + f(cx + i * step) + '" cy="' + f(cy + j * step) + '" r="' +
+      out += '<circle style="--m:' + (j + 5) + '" cx="' + f(cx + i * step) + '" cy="' + f(cy + j * step) + '" r="' +
              (lit ? f(step * 0.4) : f(step * 0.13)) + '" class="' + (lit ? 'm-lit' : 'm-dark') + '"/>';
     }
   }
@@ -66,9 +61,6 @@ export function moon(phase, opts = {}) {
     moonDots(s / 2, s / 2, R, num(phase, 0), opts.south) + '</svg>';
 }
 
-/* ---------- the dome of dots ---------- */
-
-// One <g class="col"> per column of time so the dome can draw itself in from dusk to dawn.
 function dome(S, g) {
   const cols = [];
   for (let c = 0; c < g.cols; c++) cols.push('');
@@ -83,8 +75,7 @@ function dome(S, g) {
       if (S) {
         const s = S.at(t);
         const cloud = layer <= 1 ? lerp(s.low, s.mid, layer) : lerp(s.mid, s.high, layer - 1);
-        // any layer of cloud hides the sky above it, so the worst layer drags every row down;
-        // the row's own layer then shows where the cloud is
+
         const worst = Math.max(s.low, s.mid, s.high, s.total);
         v = (1 - cloud / 100) * (1 - worst / 100) * s.dark;
       }
@@ -107,21 +98,80 @@ function windowOf(night, S) {
   return w[1] > w[0] ? w : null;
 }
 
-/* ---------- the night dial ---------- */
+const CHART_N = [
+  [[0.14, 0.14, 1], [0.11, 0.34, 0.85], [0.82, 0.14, 0.95], [0.91, 0.42, 0.8], [0.05, 0.56, 0.75], [0.74, 0.08, 0.7]], // Winter: Sirius, Rigel, Capella, Betelgeuse, Procyon, Aldebaran
+  [[0.18, 0.14, 1], [0.85, 0.20, 0.9], [0.10, 0.46, 0.8], [0.92, 0.52, 0.75], [0.28, 0.09, 0.7]],                        // Spring: Arcturus, Spica, Regulus, Pollux, Castor
+  [[0.16, 0.12, 1], [0.84, 0.15, 0.95], [0.90, 0.45, 0.9], [0.09, 0.48, 0.8], [0.73, 0.09, 0.75]],                       // Summer: Vega, Deneb, Altair, Arcturus, Antares
+  [[0.82, 0.16, 1], [0.15, 0.22, 0.9], [0.91, 0.48, 0.85], [0.08, 0.52, 0.8], [0.26, 0.10, 0.75]]                        // Autumn: Deneb, Capella, Fomalhaut, Altair, Aldebaran
+];
+const CHART_S = [
+  [[0.86, 0.16, 1], [0.16, 0.18, 0.95], [0.92, 0.48, 0.85], [0.08, 0.46, 0.8], [0.27, 0.09, 0.75]],                      // S-Summer: Canopus, Sirius, Achernar, Rigel, Procyon
+  [[0.15, 0.14, 1], [0.84, 0.16, 0.95], [0.10, 0.50, 0.85], [0.91, 0.44, 0.8], [0.74, 0.09, 0.75]],                      // S-Autumn: Alpha Cen, Crux, Canopus, Spica, Hadar
+  [[0.84, 0.14, 1], [0.16, 0.16, 0.95], [0.90, 0.46, 0.85], [0.09, 0.48, 0.8], [0.26, 0.09, 0.75]],                      // S-Winter: Antares, Alpha Cen, Altair, Crux, Vega
+  [[0.17, 0.16, 1], [0.85, 0.18, 0.9], [0.09, 0.48, 0.85], [0.91, 0.50, 0.8], [0.73, 0.09, 0.75]]                        // S-Spring: Achernar, Fomalhaut, Canopus, Altair, Formalhaut
+];
+
+function starVisibility(night) {
+  if (!night) return 0.28;                               // first-visit ghost sky: quiet hint
+  if (noNight(night) || night.noData) return 0;          // sun up or no data
+  const v = night.verdict;
+  if (v === 'poor') return 0.04;                         // clouds/fog/rain hide the stars
+  if (v === 'promising') return 0.28;
+  const moon = (night.factors && night.factors.moon) || {};
+  const moonWash = moon.upInWindow ? clamp(num(moon.illumination, 0), 0, 1) * 0.22 : 0;
+  return v === 'perfect' ? Math.max(0.55, 0.88 - moonWash) : Math.max(0.32, 0.54 - moonWash);
+}
+
+function starField(night, south) {
+  const vis = starVisibility(night);
+  if (vis <= 0) return '';
+  const m = night && night.date ? dateParts(night.date).m : new Date().getUTCMonth();
+  const season = m === 11 || m <= 1 ? 0 : m <= 4 ? 1 : m <= 7 ? 2 : 3;
+  const bright = (south ? CHART_S : CHART_N)[season];
+  let out = '';
+
+  bright.forEach(([nx, ny, w], idx) => {
+    const x = 10 + nx * (DIAL_W - 20), y = 8 + ny * (DIAL_H - 28);
+    const arm = 2.4 + w * 1.4;
+    const tw = idx % 2 === 0 ? ' st-tw' : '';
+    const dur = (5.4 + (idx % 3) * 1.1).toFixed(1);
+    const del = (idx * 0.9).toFixed(1);
+    out += '<g class="st-bright' + tw + '" style="--sd:' + dur + 's;--sl:' + del + 's">' +
+      '<line x1="' + f(x - arm) + '" y1="' + f(y) + '" x2="' + f(x + arm) + '" y2="' + f(y) + '"/>' +
+      '<line x1="' + f(x) + '" y1="' + f(y - arm) + '" x2="' + f(x) + '" y2="' + f(y + arm) + '"/>' +
+      '<circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(0.65 + w * 0.35) + '"/></g>';
+  });
+
+  let seed = (season + 1) * 9301 + (south ? 49297 : 12347);
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  let placed = 0;
+  for (let tries = 0; tries < 90 && placed < 30; tries++) {
+    const x = 8 + rnd() * (DIAL_W - 16);
+    const y = 6 + rnd() * (DIAL_H - 22);
+    const dCenter = Math.hypot(x - CX, CY - y);
+
+    const inOuterSky = dCenter > R_TICK + 18;
+    const inInnerArch = dCenter > 30 && dCenter < R0 - 7 && Math.hypot(x - CX, (CY - 28) - y) > 27;
+    if (!inOuterSky && !inInnerArch) continue;
+    const r = 0.45 + rnd() * 0.48;
+    const tw = placed % 5 === 0 ? ' st-tw' : '';
+    const dur = (5.2 + rnd() * 2.4).toFixed(1);
+    const del = (rnd() * 4.5).toFixed(1);
+    out += '<circle class="st-dim' + tw + '" style="--sd:' + dur + 's;--sl:' + del + 's" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r) + '"/>';
+    placed++;
+  }
+  return '<g class="stars" style="--star-vis:' + f(vis) + '" aria-hidden="true">' + out + '</g>';
+}
 
 const COLS = 36, ROWS = 9, R0 = 60, GROW = 1 + Math.PI / COLS;
 const CX = 180, CY = 172, R_WIN = 130, R_MOON = 139, R_TICK = 146;
-export const DIAL_W = 360, DIAL_H = 172;   // the horizon is the bottom edge; it is drawn by the page
+export const GEOM = { CX, CY, R0, R_TICK, COLS };
+export const DIAL_W = 360, DIAL_H = 172;
 
-/**
- * @param night  a Night from the forecast, or null for the empty "no sky yet" dial
- * @param tz     the place's timezone
- * @param opts   { south, k }  k = CSS pixels per unit (1 at popup size)
- */
 export function dial(night, tz, opts = {}) {
   const k = Math.max(0.5, opts.k || 1);
-  const grow = 0.6 + 0.4 * k;            // marks grow a little with the drawing, text and hairlines do not
-  const u = grow / k;                    // one "mark unit" in drawing units
+  const grow = 0.6 + 0.4 * k;
+  const u = grow / k;
   const hourly = usable(night);
   const S = hourly ? sampler(hourly, obscuredHours(night)) : null;
   const hollow = unsure(night);
@@ -133,10 +183,11 @@ export function dial(night, tz, opts = {}) {
     return 'M' + f(a[0]) + ' ' + f(a[1]) + 'A' + r + ' ' + r + ' 0 0 1 ' + f(b[0]) + ' ' + f(b[1]);
   };
 
-  let o = dome(S, { cols: COLS, rows: ROWS, r0: R0, grow: GROW, cx: CX, cy: CY, win, hollow, speck: 0.75, thin: 0.5 * u });
+  let o = starField(night, !!opts.south) +
+    dome(S, { cols: COLS, rows: ROWS, r0: R0, grow: GROW, cx: CX, cy: CY, win, hollow, speck: 0.75, thin: 0.5 * u });
 
   if (S) {
-    // hour ticks and labels
+
     const first = hm(new Date(S.t0).toISOString(), tz);
     let T = S.t0 + ((60 - first.m) % 60) * 60000, hour = (first.h + (first.m ? 1 : 0)) % 24;
     const rLabel = R_TICK + 5 * u + 9 / k;
@@ -145,15 +196,14 @@ export function dial(night, tz, opts = {}) {
       const t = (T - S.t0) / (S.t1 - S.t0);
       const major = hour % 3 === 0;
       const a = pt(R_TICK, t), b = pt(R_TICK + (major ? 5 : 2.5) * u, t);
-      ticks += '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + (major ? 'tick major' : 'tick') + '"/>';
+      ticks += '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + (major ? 'tick major' : 'tick') + '" style="--i:' + f(t * COLS) + '"/>';
       if (major && t > 0.035 && t < 0.965) {
         const p = pt(rLabel, t);
-        labels += '<text x="' + f(p[0]) + '" y="' + f(p[1]) + '" class="t-hour">' + pad2(hour) + '</text>';
+        labels += '<text x="' + f(p[0]) + '" y="' + f(p[1]) + '" class="t-hour" style="--i:' + f(t * COLS) + '">' + pad2(hour) + '</text>';
       }
     }
     o += ticks + labels;
 
-    // moon above the horizon
     const mf = (night.factors && night.factors.moon) || {};
     if (!sunUp) {
       const pos = hourly.map((h) => S.pos(h.time));
@@ -182,30 +232,31 @@ export function dial(night, tz, opts = {}) {
       }
     }
 
-    // best window
     if (win) {
-      o += '<path d="' + arc(R_WIN, win[0], win[1]) + '" class="win' + (hollow ? ' win-unsure' : '') + '"/>';
-      for (const e of win) {
+
+      const arcLen = Math.max(1, R_WIN * Math.PI * (win[1] - win[0]) + 2);
+      o += '<path d="' + arc(R_WIN, win[0], win[1]) + '" class="win' + (hollow ? ' win-unsure' : '') + '"' +
+        (hollow ? '' : ' style="--len:' + f(arcLen) + '"') + '/>';
+      win.forEach((e, i) => {
         const a = pt(R_WIN - 5 * u, e), b = pt(R_WIN + 5 * u, e);
-        o += '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="win-end"/>';
-      }
+        o += '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="win-end win-' + (i ? 'b' : 'a') + '"/>';
+      });
     }
 
-    // moon at true phase, sitting on the horizon
     if (typeof mf.phase === 'number') {
       o += '<circle cx="' + CX + '" cy="' + (CY - 28) + '" r="23.5" class="moon-rim"/>';
-      o += moonDots(CX, CY - 28, 19, mf.phase, opts.south);
+      o += '<g class="moon-dots">' + moonDots(CX, CY - 28, 19, mf.phase, opts.south) + '</g>';
     }
   } else {
     o += '<circle cx="' + CX + '" cy="' + (CY - 28) + '" r="23.5" class="moon-rim"/>';
   }
 
+  if (S && !sunUp) o += '<line class="scan" x1="' + CX + '" y1="' + (CY - R0 + 7) + '" x2="' + CX + '" y2="' + (CY - R_TICK - 1) + '"/>';
+
   const label = night ? 'The night from sunset to sunrise. ' + (night.summary || '') : 'An empty night dial: no forecast yet';
   return '<svg class="dial-svg" viewBox="0 0 ' + DIAL_W + ' ' + DIAL_H + '" style="--k:' + f(k) + ';--g:' + f(grow) +
     '" role="img" aria-label="' + esc(label) + '">' + o + '</svg>';
 }
-
-/* ---------- a whole night at thumbnail size, for the week on wide screens ---------- */
 
 const MINI = { cols: 20, rows: 6, r0: 24, grow: 1 + Math.PI / 20, cx: 60, cy: 59, speck: 0.5 };
 
@@ -223,9 +274,6 @@ export function mini(night) {
   return '<svg class="mini" viewBox="0 0 120 60" aria-hidden="true">' + o + '</svg>';
 }
 
-/* ---------- small drawn marks ---------- */
-
-// [●] perfect · [◐] nearly · [○] promising · [ ] poor
 export function mark(verdict) {
   let inner = '';
   if (verdict === 'perfect') inner = '<circle cx="6" cy="6" r="4.5" class="mk-fill"/>';
@@ -234,14 +282,12 @@ export function mark(verdict) {
   return box(inner);
 }
 
-/** A bracketed 12px mark: [ ], [●] and friends. */
 export function box(inner) {
-  return '<span class="mark" aria-hidden="true">[<svg viewBox="0 0 12 12" width="12" height="12">' + (inner || '') + '</svg>]</span>';
+  return '<span class="mark" aria-hidden="true"><i class="br">[</i><svg viewBox="0 0 12 12" width="12" height="12">' + (inner || '') + '</svg><i class="br">]</i></span>';
 }
 export const BOX_ON = '<circle cx="6" cy="6" r="3.5" class="mk-ink"/>';
 export const BOX_HERE = '<circle cx="6" cy="6" r="4" class="mk-line"/><path d="M6 0v3.5M6 8.5V12M0 6h3.5M8.5 6H12" class="mk-line"/>';
 
-// A night in 12 dots, for the week list.
 export function strip(night) {
   const h = usable(night), N = 12;
   if (!h) return '<svg class="strip" viewBox="0 0 96 12" width="96" height="12" aria-hidden="true"></svg>';
@@ -252,10 +298,10 @@ export function strip(night) {
     const t = (i + 0.5) / N, s = S.at(t);
     const v = clear(Math.max(s.total, s.low, s.mid, s.high)) * s.dark;
     const x = 4 + i * 8;
-    if (v < 0.08) o += '<circle cx="' + x + '" cy="6" r="0.75" class="d-speck"/>';
+    if (v < 0.08) o += '<circle style="--j:' + i + '" cx="' + x + '" cy="6" r="0.75" class="d-speck"/>';
     else {
       const r = lerp(1.1, 3.1, v), inWin = win && t >= win[0] - 0.02 && t <= win[1] + 0.02;
-      o += '<circle cx="' + x + '" cy="6" r="' + f(hollow ? r - 0.5 : r) + '" class="' + (hollow ? 'd-hollow' : 'd-dot') + (win && !inWin ? ' d-out' : '') + '"/>';
+      o += '<circle style="--j:' + i + '" cx="' + x + '" cy="6" r="' + f(hollow ? r - 0.5 : r) + '" class="' + (hollow ? 'd-hollow' : 'd-dot') + (win && !inWin ? ' d-out' : '') + '"/>';
     }
   }
   return '<svg class="strip" viewBox="0 0 96 12" width="96" height="12" aria-hidden="true">' + o + '</svg>';
@@ -274,8 +320,6 @@ export function pips(score) {
   for (let i = 0; i < 5; i++) o += '<i class="' + (i < n ? 'on' : '') + '"></i>';
   return '<span class="pips" title="' + Math.round(score) + ' / 100" aria-label="' + n + ' out of 5">' + o + '</span>';
 }
-
-/* ---------- the dial unrolled: one column per hour, high / mid / low cloud, moon ---------- */
 
 export function hourGrid(night, tz, width) {
   const h = usable(night);
@@ -314,9 +358,6 @@ export function hourGrid(night, tz, width) {
   }
   return '<svg class="hours" viewBox="0 0 ' + W + ' 106" width="' + W + '" height="106" role="img" aria-label="Hour by hour: clear sky by cloud layer, and when the moon is up">' + o + '</svg>';
 }
-
-/* ---------- dark-moon weeks ahead: one row per month, one dot per night ----------
-   Big dot = the Moon is out of the way that night. The dot is largest at new moon. */
 
 export function darkWeeks(outlook, today, width) {
   const ranges = (outlook || []).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(r.from) && /^\d{4}-\d{2}-\d{2}$/.test(r.to));
