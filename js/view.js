@@ -394,8 +394,11 @@ export function spoken(S) {
 }
 
 function foot(fc, S) {
+  const busy = S.status === 'refreshing';
   return '<p class="foot"><span id="updated">Updated ' + age(S.at || fc.generatedAt) + '</span>' +
-    '<span>Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></span></p>';
+    '<button class="link refresh-btn' + (busy ? ' is-busy' : '') + '" type="button" data-action="refresh"' +
+    (busy ? ' aria-disabled="true"' : '') + '>[<span class="rf-ic" aria-hidden="true">↻</span>] ' +
+    (busy ? 'Updating…' : 'Refresh') + '</button></p>';
 }
 
 export function answer(S) {

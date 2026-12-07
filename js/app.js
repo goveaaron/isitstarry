@@ -166,7 +166,31 @@ function schedulePowerCleanup() {
     if (st) st.classList.remove('is-power-on');
     const wk = document.querySelector('.week.is-power-on');
     if (wk) wk.classList.remove('is-power-on');
-  }, 1550);
+  }, 1850);
+}
+
+let meteorTimer = 0;
+function scheduleMeteor() {
+  clearTimeout(meteorTimer);
+  if (reducedMotion()) return;
+  meteorTimer = setTimeout(() => {
+    const m = document.querySelector('.dial-svg .meteor');
+    if (m && document.visibilityState === 'visible') {
+      const right = Math.random() > 0.5;
+      const x1 = right ? 250 + Math.random() * 44 : 18 + Math.random() * 38;
+      const y1 = 10 + Math.random() * 24;
+      const dx = (right ? 1 : 1) * (46 + Math.random() * 26);
+      const dy = 22 + Math.random() * 20;
+      m.setAttribute('x1', x1.toFixed(1)); m.setAttribute('y1', y1.toFixed(1));
+      m.setAttribute('x2', (x1 + dx).toFixed(1)); m.setAttribute('y2', (y1 + dy).toFixed(1));
+      m.style.setProperty('--mlen', Math.round(Math.hypot(dx, dy) + 2));
+      m.classList.remove('is-streaking');
+      void m.getBoundingClientRect();
+      m.classList.add('is-streaking');
+      setTimeout(() => m.classList.remove('is-streaking'), 720);
+    }
+    scheduleMeteor();
+  }, 8000 + Math.random() * 6000);
 }
 
 function render(keepFocus) {
@@ -176,9 +200,16 @@ function render(keepFocus) {
   renderMain(keepFocus);
 }
 
-function setState() {      // status changed but the forecast on screen did not
+function setState() {
   renderBar();
   renderNotice();
+  const rf = document.querySelector('.refresh-btn');
+  if (rf) {
+    const busy = S.status === 'refreshing';
+    rf.classList.toggle('is-busy', busy);
+    if (busy) rf.setAttribute('aria-disabled', 'true'); else rf.removeAttribute('aria-disabled');
+    rf.innerHTML = '[<span class="rf-ic" aria-hidden="true">↻</span>] ' + (busy ? 'Updating…' : 'Refresh');
+  }
   document.documentElement.dataset.state = !S.place ? 'first' : S.forecast ? (S.error ? 'stale' : S.status === 'refreshing' ? 'refreshing' : 'answer') : S.error ? S.error : 'loading';
 }
 
@@ -245,7 +276,7 @@ function pickNight(nextIndex, opts = {}) {
   if (!reducedMotion()) {
     void stageEl.offsetWidth;
     stageEl.classList.add(dir > 0 ? 'is-step-next' : 'is-step-prev');
-    stepTimer = setTimeout(() => { stageEl.classList.remove('is-step-next', 'is-step-prev'); }, 480);
+    stepTimer = setTimeout(() => { stageEl.classList.remove('is-step-next', 'is-step-prev'); }, 760);
   }
 
   for (const li of document.querySelectorAll('.nights > .night')) {
@@ -786,6 +817,7 @@ const actions = {
   'pick-place'(el) { const r = S.setup.results && S.setup.results[Number(el.dataset.index)]; if (r) show(r, true); },
   locate,
   retry() { S.error = null; load(); },
+  refresh() { if (S.place && S.status !== 'loading' && S.status !== 'refreshing') { S.error = null; load(); } },
   ics(el) { downloadIcs(Number(el.dataset.index)); },
   'keep-place'() {
     if (!S.place) return;
@@ -937,6 +969,7 @@ async function boot() {
 }
 
 boot();
+scheduleMeteor();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {  }); });

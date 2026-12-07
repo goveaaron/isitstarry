@@ -98,18 +98,7 @@ function windowOf(night, S) {
   return w[1] > w[0] ? w : null;
 }
 
-const CHART_N = [
-  [[0.14, 0.14, 1], [0.11, 0.34, 0.85], [0.82, 0.14, 0.95], [0.91, 0.42, 0.8], [0.05, 0.56, 0.75], [0.74, 0.08, 0.7]],
-  [[0.18, 0.14, 1], [0.85, 0.20, 0.9], [0.10, 0.46, 0.8], [0.92, 0.52, 0.75], [0.28, 0.09, 0.7]],
-  [[0.16, 0.12, 1], [0.84, 0.15, 0.95], [0.90, 0.45, 0.9], [0.09, 0.48, 0.8], [0.73, 0.09, 0.75]],
-  [[0.82, 0.16, 1], [0.15, 0.22, 0.9], [0.91, 0.48, 0.85], [0.08, 0.52, 0.8], [0.26, 0.10, 0.75]]
-];
-const CHART_S = [
-  [[0.86, 0.16, 1], [0.16, 0.18, 0.95], [0.92, 0.48, 0.85], [0.08, 0.46, 0.8], [0.27, 0.09, 0.75]],
-  [[0.15, 0.14, 1], [0.84, 0.16, 0.95], [0.10, 0.50, 0.85], [0.91, 0.44, 0.8], [0.74, 0.09, 0.75]],
-  [[0.84, 0.14, 1], [0.16, 0.16, 0.95], [0.90, 0.46, 0.85], [0.09, 0.48, 0.8], [0.26, 0.09, 0.75]],
-  [[0.17, 0.16, 1], [0.85, 0.18, 0.9], [0.09, 0.48, 0.85], [0.91, 0.50, 0.8], [0.73, 0.09, 0.75]]
-];
+const SESSION_SEED = (typeof window !== 'undefined' && '__skew' in window) ? 1337 : (Math.floor(Math.random() * 99991) + 1);
 
 function starVisibility(night) {
   if (!night) return 0.30;
@@ -125,52 +114,80 @@ function starVisibility(night) {
 function starField(night, south) {
   const vis = starVisibility(night);
   if (vis <= 0) return '';
-  const m = night && night.date ? dateParts(night.date).m : new Date().getUTCMonth();
-  const season = m === 11 || m <= 1 ? 0 : m <= 4 ? 1 : m <= 7 ? 2 : 3;
-  const bright = (south ? CHART_S : CHART_N)[season];
-  const pts = bright.map(([nx, ny, w]) => [10 + nx * (DIAL_W - 20), 8 + ny * (DIAL_H - 28), w]);
-  let out = '';
+  let dHash = 0;
+  const ds = (night && night.date) || 'first';
+  for (let i = 0; i < ds.length; i++) dHash = (dHash * 31 + ds.charCodeAt(i)) % 999983;
+  const baseSeed = ((SESSION_SEED * 7919 + dHash * 104729 + (south ? 49297 : 12347)) % 2147483646) + 1;
+  let seed = baseSeed;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-  for (let i = 0; i < pts.length; i++) {
-    for (let j = i + 1; j < pts.length; j++) {
-      const [x1, y1] = pts[i], [x2, y2] = pts[j];
-      const sameSide = (x1 < CX && x2 < CX) || (x1 > CX && x2 > CX);
-      const dist = Math.hypot(x2 - x1, y2 - y1);
-      if (sameSide && dist > 18 && dist < 85) {
-        out += '<line class="st-link" x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '"/>';
-      }
+  // Place 6 well-spaced bright ⊙ stars (3 left sky corner, 3 right sky corner), strictly outside dome & labels
+  const pts = [];
+  for (const side of [0, 1]) {
+    let made = 0;
+    for (let tries = 0; tries < 90 && made < 3; tries++) {
+      const x = side ? 242 + rnd() * 104 : 14 + rnd() * 104;
+      const y = 12 + rnd() * 94;
+      if (Math.hypot(x - CX, CY - y) < R_TICK + 22) continue;
+      if (pts.some((p) => Math.hypot(p[0] - x, p[1] - y) < 24)) continue;
+      pts.push([x, y, 0.65 + rnd() * 0.35, side]);
+      made++;
     }
   }
 
+  let out = '';
+  // Draw faint hairline constellation sightlines connecting the 3 bright stars on each side
+  let linkIdx = 0;
+  for (const side of [0, 1]) {
+    const sp = pts.filter((p) => p[3] === side).sort((a, b) => a[1] - b[1]);
+    for (let i = 0; i < sp.length - 1; i++) {
+      const [x1, y1] = sp[i], [x2, y2] = sp[i + 1];
+      const len = Math.max(1, Math.hypot(x2 - x1, y2 - y1) + 1);
+      out += '<line class="st-link" style="--clen:' + f(len) + ';--li:' + (linkIdx++) +
+        '" x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '"/>';
+    }
+  }
+
+  // Bright seasonal stars: Swiss dot-inside-a-hairline-ring (⊙) with staggered entrance & rich twinkle
   pts.forEach(([x, y, w], idx) => {
     const ringR = 3.8 + w * 1.3;
     const dotR = 0.85 + w * 0.42;
-    const tw = idx % 2 === 0 ? ' st-tw' : '';
-    const dur = (5.4 + (idx % 3) * 1.1).toFixed(1);
-    const del = (idx * 0.9).toFixed(1);
-    out += '<g class="st-bright' + tw + '" style="--sd:' + dur + 's;--sl:' + del + 's">' +
+    const dur = (2.8 + rnd() * 2.4).toFixed(1);
+    const del = (rnd() * 3.2).toFixed(1);
+    const si = (idx * 0.14).toFixed(2);
+    out += '<g class="st-bright st-tw" style="--sd:' + dur + 's;--sl:' + del + 's;--si:' + si + 's">' +
       '<circle class="st-ring" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(ringR) + '"/>' +
       '<circle class="st-core" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(dotR) + '"/></g>';
   });
 
-  let seed = (season + 1) * 9301 + (south ? 49297 : 12347);
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  // 34 deterministic monochrome background pinpoints with varied twinkle & staggered entrance
   let placed = 0;
-  for (let tries = 0; tries < 95 && placed < 32; tries++) {
+  for (let tries = 0; tries < 110 && placed < 34; tries++) {
     const x = 8 + rnd() * (DIAL_W - 16);
     const y = 6 + rnd() * (DIAL_H - 22);
     const dCenter = Math.hypot(x - CX, CY - y);
     const inOuterSky = dCenter > R_TICK + 18;
     const inInnerArch = dCenter > 30 && dCenter < R0 - 7 && Math.hypot(x - CX, (CY - 28) - y) > 27;
     if (!inOuterSky && !inInnerArch) continue;
-    const r = 0.55 + rnd() * 0.45;
-    const tw = placed % 5 === 0 ? ' st-tw' : '';
-    const dur = (5.2 + rnd() * 2.4).toFixed(1);
-    const del = (rnd() * 4.5).toFixed(1);
-    out += '<circle class="st-dim' + tw + '" style="--sd:' + dur + 's;--sl:' + del + 's" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r) + '"/>';
+    const r = 0.55 + rnd() * 0.48;
+    const tw = placed % 5 !== 0 ? ' st-tw' : '';
+    const dur = (2.6 + rnd() * 2.9).toFixed(1);
+    const del = (rnd() * 4.0).toFixed(1);
+    const si = (0.08 + rnd() * 0.95).toFixed(2);
+    out += '<circle class="st-dim' + tw + '" style="--sd:' + dur + 's;--sl:' + del + 's;--si:' + si + 's" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r) + '"/>';
     placed++;
   }
-  return '<g class="stars" style="--star-vis:' + f(vis) + '" aria-hidden="true">' + out + '</g>';
+
+  // Occasional sleek monochrome shooting star element (triggered calmly every 8-14s on clear/mostly skies)
+  if (vis >= 0.25) {
+    const gid = 'mg-' + (baseSeed % 9973);
+    out += '<defs><linearGradient id="' + gid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
+      '<stop offset="0%" stop-color="currentColor" stop-opacity="0"/>' +
+      '<stop offset="100%" stop-color="currentColor" stop-opacity="0.95"/></linearGradient></defs>' +
+      '<line class="meteor" stroke="url(#' + gid + ')" x1="256" y1="14" x2="318" y2="50" style="--mlen:72"/>';
+  }
+
+  return '<g class="stars" data-seed="' + baseSeed + '" style="--star-vis:' + f(vis) + '" aria-hidden="true">' + out + '</g>';
 }
 
 const COLS = 36, ROWS = 9, R0 = 60, GROW = 1 + Math.PI / COLS;
