@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en-GB" data-state="boot">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Is it starry? One answer: is tonight worth setting up for astrophotography</title>
+<meta name="description" content="Put in your place once. Each evening it answers Yes, Mostly, Maybe or No: is tonight worth setting up for astrophotography, which hours, and why. Free, no account.">
+<meta name="theme-color" content="#0b0b0a">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://nominatim.openstreetmap.org; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="canonical" href="https://isitstarry.com/">
+
+<link rel="preload" href="fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/site.css">
+
+<link rel="icon" id="favicon" href="icons/unknown.svg" type="image/svg+xml">
+<link rel="alternate icon" href="favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Starry?">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Is it starry?">
+<meta property="og:title" content="Is it starry?">
+<meta property="og:description" content="One answer each evening: is tonight worth setting up for astrophotography? Yes, Mostly, Maybe or No, with the best hours and why.">
+<meta property="og:url" content="https://isitstarry.com/">
+<meta property="og:image" content="https://isitstarry.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Is it starry? Yes. A dome of white dots under an orange arc: a clear, dark night from dusk to dawn.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Is it starry?">
+<meta name="twitter:description" content="One answer each evening: is tonight worth setting up for astrophotography?">
+<meta name="twitter:image" content="https://isitstarry.com/og.png">
+
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/draw.js">
+<link rel="modulepreload" href="js/view.js">
+<link rel="modulepreload" href="js/calendar.js">
+<!-- ENGINE -->
+<link rel="modulepreload" href="engine/astro.js">
+<link rel="modulepreload" href="engine/errors.js">
+<link rel="modulepreload" href="engine/geocode.js">
+<link rel="modulepreload" href="engine/index.js">
+<link rel="modulepreload" href="engine/score.js">
+<link rel="modulepreload" href="engine/weather.js">
+<!-- /ENGINE -->
+
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the answer</a>
+
+<header class="bar">
+  <div class="wrap bar-in">
+    <h1 class="brand"><a href="./">Is it starry?</a></h1>
+    <div class="bar-right" id="bar-right"></div>
+  </div>
+</header>
+
+<div class="notice wrap" id="notice"></div>
+<section class="setup wrap" id="setup" aria-label="Place, gear and sky" hidden></section>
+
+<main class="main wrap" id="main" tabindex="-1">
+  <noscript>
+    <section class="sheet sheet-hero">
+      <h2 class="answer ask">Is it starry?</h2>
+      <p class="summary">This page works out the answer in your browser, so it needs JavaScript switched on.</p>
+    </section>
+  </noscript>
+</main>
+
+<section class="how wrap" id="how" aria-labelledby="how-h">
+  <h2 class="rule" id="how-h"><span>How this works</span><span>Plain English</span></h2>
+  <p class="lede"><span>Every night gets one answer, for its best stretch of 90 minutes or more.</span> <span>It is only <b>Yes</b> when everything lines up.</span></p>
+
+  <div class="how-grid">
+    <div class="how-col">
+      <h3 class="rule"><span>Reading the drawing</span><span>Sunset → sunrise</span></h3>
+      <ul class="key">
+        <li><svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><circle cx="8" cy="6" r="4" class="d-dot"/></svg><span><b>Big dot</b> Clear, dark sky at that hour</span></li>
+        <li><svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><circle cx="8" cy="6" r="1" class="d-speck"/></svg><span><b>Speck</b> Cloud, or still twilight</span></li>
+        <li><svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><circle cx="8" cy="2" r="1.4" class="d-dot"/><circle cx="8" cy="6" r="1.4" class="d-dot"/><circle cx="8" cy="10" r="1.4" class="d-dot"/></svg><span><b>Rows</b> Inner is low cloud, outer is high</span></li>
+        <li><svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path d="M1 6h14" class="win"/></svg><span><b>Orange arc</b> The best window. The only colour here</span></li>
+        <li><svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path d="M1 6h10" class="moon-arc"/><circle cx="12.5" cy="6" r="2.5" class="moon-end"/></svg><span><b>Thin arc</b> The Moon is above the horizon</span></li>
+        <li><svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><circle cx="8" cy="6" r="3.5" class="d-hollow"/></svg><span><b>Hollow</b> Too far off to trust yet</span></li>
+      </ul>
+
+      <h3 class="rule"><span>The four answers</span><span>4</span></h3>
+      <ul class="key">
+        <li><span class="mark" aria-hidden="true">[<svg viewBox="0 0 12 12" width="12" height="12"><circle cx="6" cy="6" r="4.5" class="mk-fill"/></svg>]</span><span><b>Yes.</b> Next to no cloud in any layer, properly dark, clear air, light wind</span></li>
+        <li><span class="mark" aria-hidden="true">[<svg viewBox="0 0 12 12" width="12" height="12"><circle cx="6" cy="6" r="3.9" class="mk-ring-a"/><path d="M6 1.5a4.5 4.5 0 0 1 0 9z" class="mk-fill"/></svg>]</span><span><b>Mostly.</b> One thing is slightly off</span></li>
+        <li><span class="mark" aria-hidden="true">[<svg viewBox="0 0 12 12" width="12" height="12"><circle cx="6" cy="6" r="3.9" class="mk-ring"/></svg>]</span><span><b>Maybe.</b> Could go either way, or too early to call</span></li>
+        <li><span class="mark" aria-hidden="true">[<svg viewBox="0 0 12 12" width="12" height="12"></svg>]</span><span><b>No.</b> Stay in</span></li>
+      </ul>
+    </div>
+
+    <div class="how-col">
+      <h3 class="rule"><span>What is measured</span><span>5</span></h3>
+      <dl class="terms">
+        <div><dt>Cloud</dt><dd>In three layers: low, middle and high. Thin high cloud counts, because it spoils photos even when the sky looks clear.</dd></div>
+        <div><dt>The Moon</dt><dd>How bright it is, and whether it is actually up during your window. A half moon that sets at nine does no harm.</dd></div>
+        <div><dt>True darkness</dt><dd>How long the Sun is far enough below the horizon. In a British midsummer the sky never gets fully dark.</dd></div>
+        <div><dt>Haze</dt><dd>Humidity, visibility and how see-through the air is. Damp air glows over a town and fogs a lens.</dd></div>
+        <div><dt>Wind</dt><dd>Gusts shake a tripod during long exposures.</dd></div>
+        <div><dt>Not measured here</dt><dd>How much the air shimmers. It only matters for close-ups of planets and the Moon, so this page leaves it out.</dd></div>
+      </dl>
+    </div>
+
+    <div class="how-col">
+      <h3 class="rule"><span>Why far-off nights say Maybe</span><span>4 days +</span></h3>
+      <p>Cloud forecasts are dependable for about three days and a rough guide after that. So a good-looking night four or more days away is held at Maybe and drawn hollow until it firms up.</p>
+      <p>A wrong Yes costs you an evening, so the answer leans towards No. A forecast is still a forecast: look up before you carry the kit out.</p>
+
+      <h3 class="rule"><span>Your gear and your sky</span><span>Optional</span></h3>
+      <p>Town glow hides faint stars whatever the Moon is doing. So in a city a bright Moon costs less, and the answer leans to the Moon, planets and star trails. Set what you shoot with and how dark your sky is behind your place name, top right.</p>
+    </div>
+
+    <div class="how-col">
+      <h3 class="rule"><span>Where the data comes from</span><span>2 + maths</span></h3>
+      <dl class="terms">
+        <div><dt>Weather</dt><dd><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>: hourly cloud by layer, humidity, visibility, wind and rain, for the next week. Haze is worked out from these.</dd></div>
+        <div><dt>Sun and Moon</dt><dd>Worked out in your browser. No service involved.</dd></div>
+        <div><dt>Place search</dt><dd><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>, through its Nominatim search.</dd></div>
+      </dl>
+
+      <h3 class="rule"><span>Coming</span><span>No date yet</span></h3>
+      <p>A Chrome extension that puts the good nights in your Google Calendar by itself, and takes them out again if the forecast turns.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="credits wrap">
+  <p><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>, licensed CC BY 4.0. Place search © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, ODbL. Set in Geist and Geist Mono, SIL Open Font Licence.</p>
+  <p class="credits-nav"><span>Is it starry? <i>·</i> isitstarry.com <i>·</i> Made by Aaron Gove</span><span><a href="privacy.html">Privacy</a> <i>·</i> No accounts, no cookies, no tracking</span></p>
+</footer>
+
+<p class="sr-only" id="live" role="status" aria-live="polite"></p>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy · Is it starry?</title>
+<meta name="description" content="Is it starry? keeps your place in your own browser. No accounts, no analytics, no cookies. Here is exactly what is stored and what is sent where.">
+<meta name="theme-color" content="#0b0b0a">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="canonical" href="https://isitstarry.com/privacy.html">
+<link rel="preload" href="fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/site.css">
+<link rel="icon" href="icons/unknown.svg" type="image/svg+xml">
+<link rel="alternate icon" href="favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta property="og:title" content="Privacy · Is it starry?">
+<meta property="og:image" content="https://isitstarry.com/og.png">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+
+<header class="bar">
+  <div class="wrap bar-in">
+    <p class="brand"><a href="./">Is it starry?</a></p>
+    <div class="bar-right"><a class="link" href="./">[←] Back to the sky</a></div>
+  </div>
+</header>
+
+<main class="page wrap" id="main">
+  <p class="meta"><span>Privacy</span><span class="status">Last changed 07 Dec 2026</span></p>
+  <h1 class="answer">Nothing.</h1>
+  <p class="summary">That is what this site knows about you. There are no accounts, no analytics, no adverts and no cookies. Your place stays in your own browser.</p>
+
+  <div class="prose">
+    <section>
+      <h2 class="rule"><span>Kept in your browser</span><span>3 things</span></h2>
+      <p><b>Your place</b> (its name and coordinates), <b>your gear and sky settings</b>, and <b>the last forecast</b>, so the page opens straight to the answer and still works with no connection.</p>
+      <p>These sit in your browser's own storage for this site and are never sent to us, because there is no "us" to send them to: the site is a set of plain files with no server behind it. To wipe them, clear this site's data in your browser settings.</p>
+
+      <h2 class="rule"><span>Sent to other services</span><span>Only to fetch data</span></h2>
+      <p><b>When you search for a place</b>, the words you type go to <a href="https://nominatim.openstreetmap.org/" target="_blank" rel="noopener noreferrer">OpenStreetMap's Nominatim</a> search to turn them into coordinates. If that fails, they go to Open-Meteo's place search instead.</p>
+      <p><b>When the forecast loads</b>, the coordinates of your place go to <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> for the weather. Nothing else is sent.</p>
+      <p><b>If you press "Use my location"</b>, your browser asks you first. If you agree, the coordinates are rounded to about 100 metres and sent to OpenStreetMap once, to put a name to the spot. Nothing is read from your device unless you press that button.</p>
+      <p>Like any website, each of these services sees your internet address when your browser asks them for data. They have their own privacy policies: <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>. The Sun and Moon are worked out on your own device and involve no service at all.</p>
+    </section>
+
+    <section>
+      <h2 class="rule"><span>Hosting</span><span>GitHub Pages</span></h2>
+      <p>The files are served by GitHub Pages. GitHub keeps ordinary server logs, including visitors' internet addresses, for security. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub's privacy statement</a>. We never see those logs.</p>
+
+      <h2 class="rule"><span>Shared links</span><span>The place is in the address</span></h2>
+      <p>The address of the page includes the place it is showing, so you can send it to someone. Anyone you send it to can see that place. Opening someone else's link does not replace the place saved in your own browser.</p>
+
+      <h2 class="rule"><span>Calendar</span><span>Your click, your calendar</span></h2>
+      <p>"Calendar file" builds a small file in your browser and hands it to you; it goes nowhere else. "Google Calendar" opens Google's own page with the event filled in, and nothing is added until you press save there.</p>
+
+      <h2 class="rule"><span>The Chrome extension</span><span>If you install it</span></h2>
+      <p>The extension does the same job from the toolbar and keeps the same promise: no account with us, no analytics. It keeps <b>your place, your settings and the last forecast</b> in Chrome's own storage on your computer.</p>
+      <p>It sends the coordinates of your place to <b>Open-Meteo</b> for the weather and, unlike this website, also to <b><a href="https://www.7timer.info/" target="_blank" rel="noopener noreferrer">7Timer</a></b> for how steady and clear the air is. Place searches go to OpenStreetMap, as here.</p>
+      <p><b>Google Calendar is optional.</b> If you connect it, you sign in through Chrome's own Google sign-in, and the extension asks Google for one narrow permission: to create and manage <b>only its own calendar, named "Is it starry?"</b>. It cannot read, change or delete any other calendar or event of yours. The good nights it writes there (the time, the place name and a few lines about the sky) go to Google and nowhere else. The sign-in stays between Chrome and Google; we never see it. You can withdraw the permission at any time in your Google account under "Third-party apps and services".</p>
+
+      <h2 class="rule"><span>Changes</span><span>Dated above</span></h2>
+      <p>If any of this changes, this page changes first and the date at the top moves.</p>
+    </section>
+  </div>
+</main>
+
+<footer class="credits wrap">
+  <p class="credits-nav"><span>Is it starry? <i>·</i> isitstarry.com <i>·</i> Made by Aaron Gove</span><span><a href="./">Back to the sky</a></span></p>
+</footer>
+</body>
+</html>

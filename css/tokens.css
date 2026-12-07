@@ -1,0 +1,65 @@
+/* Copied from design/tokens.css by site/build.sh. Do not edit here. */
+/* Is it starry? — design tokens.
+   Dark is the default. One accent, used only to mean "go". */
+
+:root {
+  color-scheme: dark;
+
+  /* Colour: near-monochrome, warm paper-white on soot */
+  --bg: #0b0b0a;            /* the night */
+  --bg-raise: #141413;      /* hover, field */
+  --ink: #ece8df;           /* main text and data dots */
+  --ink-2: #a39f96;         /* secondary text (7.4:1 on bg) */
+  --ink-3: #807d76;         /* quiet labels (4.8:1), never body copy */
+  --line: #2b2a28;          /* hairlines */
+  --line-2: #3d3b38;        /* stronger hairlines, ticks */
+  --speck: #5c5954;         /* "cloud" specks in the dot matrix */
+  --accent: #ff4a1c;        /* the one accent: best window, go marks */
+  --accent-ink: #0b0b0a;
+
+  /* Type */
+  --font-sans: "Geist", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --t-answer: 68px;         /* the one-word answer */
+  --t-answer-sm: 56px;      /* answer in the details view */
+  --t-title: 40px;          /* "Where are you?" */
+  --t-time: 20px;           /* window times */
+  --t-body: 15px;           /* sentences */
+  --t-label: 12px;          /* mono uppercase labels: the smallest size used */
+
+  --track-label: 0.06em;
+  --track-answer: -0.045em;
+
+  /* Space: 4px base */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --row: 24px;              /* receipt row height */
+  --pad: 16px;              /* popup side padding */
+
+  /* Lines */
+  --hair: 1px;
+  --stroke: 1.5px;          /* window arc, marks */
+
+  --popup-w: 360px;
+  --popup-max-h: 600px;
+}
+
+/* Optional light theme: paper and ink, same accent. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f1eee6;
+  --bg-raise: #e8e4da;
+  --ink: #141413;
+  --ink-2: #55524c;
+  --ink-3: #7d7a73;
+  --line: #d6d2c7;
+  --line-2: #bdb9ae;
+  --speck: #b3afa4;
+  --accent: #f0390c;
+  --accent-ink: #f1eee6;
+}
