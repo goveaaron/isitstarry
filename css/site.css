@@ -1,7 +1,3 @@
-/* Is it starry? — the website.
-  Needs css/tokens.css (copied from design/tokens.css) and css/fonts.css first.
-  Same visual system as the popup, composed for a page: one horizon line,
-  the answer standing on it, the night drawn above it. */
 :root{--pad:16px;--row:40px;--t-label:12px;--t-body:16px;--t-time:20px;--t-read:14px;--gap:32px;--wrap:1840px;--ease:cubic-bezier(0.16,1,0.3,1);--t-micro:120ms;--t-enter:320ms}
 @media (min-width:600px){:root{--pad:32px;--t-body:20px;--t-time:30px;--t-read:15px;--gap:48px}}
 @media (min-width:1000px){:root{--pad:clamp(40px,4.4vw,72px);--row:32px;--t-label:13px;--t-body:21px;--t-time:28px;--gap:56px}}
@@ -134,12 +130,13 @@ auto}
 .tick.major{stroke:var(--ink-2)}
 .t-hour,.t-base{font-family:var(--font-mono);font-size:var(--t-label);fill:var(--ink-2);letter-spacing:0.04em}
 .t-hour{text-anchor:middle;dominant-baseline:central}
-.win{fill:none;stroke:var(--accent);stroke-width:2}
-.dial-svg .win{stroke-width:calc(2px * var(--g,1))}
-.dial-svg .win:not(.win-unsure){vector-effect:none;stroke-width:calc(2 * var(--g,1) / var(--k,1))}
+.win,.win-out{fill:none;stroke:var(--accent);stroke-width:2}
+.dial-svg .win,.dial-svg .win-out{stroke-width:calc(2px * var(--g,1))}
+.dial-svg .win:not(.win-unsure),.dial-svg .win-out:not(.win-unsure){vector-effect:none;stroke-width:calc(2 * var(--g,1) / var(--k,1))}
 .win-unsure{stroke-dasharray:2 4}
 .dial-svg .win-unsure{stroke-dasharray:calc(2px * var(--g,1)) calc(4px * var(--g,1))}
 .win-end{stroke:var(--accent);stroke-width:1}
+.win-idle{opacity:0;pointer-events:none;fill:none;stroke:none}
 .dial-svg .win-end{stroke-width:calc(1px * var(--g,1))}
 .moon-arc{fill:none;stroke:var(--ink-2);stroke-width:1}
 .moon-end{fill:var(--bg);stroke:var(--ink-2);stroke-width:1}
@@ -196,12 +193,12 @@ auto}
 .is-power-on .dial-svg .stars{animation:star-in 480ms var(--ease) 460ms both}
 .is-power-on .dial-svg .st-bright,.is-power-on .dial-svg .st-dim{animation:star-pop 460ms var(--ease) calc(520ms + var(--si,0s)) both}
 .is-power-on .dial-svg .st-link{animation:link-draw 600ms var(--ease) calc(720ms + var(--li,0) * 110ms) both}
-.is-step-next .dial-svg .stars,.is-step-prev .dial-svg .stars{animation:star-in 300ms var(--ease) both}
-.is-step-next .dial-svg .st-bright,.is-step-next .dial-svg .st-dim,.is-step-prev .dial-svg .st-bright,.is-step-prev .dial-svg .st-dim{animation:star-pop 340ms var(--ease) calc(80ms + var(--si,0s) * 0.35) both}
-.is-step-next .dial-svg .st-link,.is-step-prev .dial-svg .st-link{animation:link-draw 520ms var(--ease) calc(160ms + var(--li,0) * 80ms) both}
+.is-step-next .dial-svg .stars,.is-step-prev .dial-svg .stars,.is-tx-next .dial-svg .stars,.is-tx-prev .dial-svg .stars{animation:star-in 300ms var(--ease) both}
+.is-step-next .dial-svg .st-bright,.is-step-next .dial-svg .st-dim,.is-step-prev .dial-svg .st-bright,.is-step-prev .dial-svg .st-dim,.is-tx-next .dial-svg .st-bright,.is-tx-next .dial-svg .st-dim,.is-tx-prev .dial-svg .st-bright,.is-tx-prev .dial-svg .st-dim{animation:star-pop 340ms var(--ease) calc(80ms + var(--si,0s) * 0.35) both}
+.is-step-next .dial-svg .st-link,.is-step-prev .dial-svg .st-link,.is-tx-next .dial-svg .st-link,.is-tx-prev .dial-svg .st-link{animation:link-draw 520ms var(--ease) calc(160ms + var(--li,0) * 80ms) both}
 .dial-svg .st-tw{animation:star-breath var(--sd,4s) ease-in-out var(--sl,0s) infinite}
 .dial-svg .meteor.is-streaking{animation:meteor-streak 660ms var(--ease) both}
-.is-power-on .dial-svg .st-tw,.is-step-next .dial-svg .st-tw,.is-step-prev .dial-svg .st-tw{animation-name:star-pop;animation-iteration-count:1}
+.is-power-on .dial-svg .st-tw,.is-step-next .dial-svg .st-tw,.is-step-prev .dial-svg .st-tw,.is-tx-next .dial-svg .st-tw,.is-tx-prev .dial-svg .st-tw{animation-name:star-pop;animation-iteration-count:1}
 .is-power-on .answer{animation:answer-in 360ms var(--ease) 220ms both}
 .is-power-on .when{animation:rise-in 320ms var(--ease) 300ms both}
 .is-power-on .early{animation:rise-in 280ms var(--ease) 320ms both}
@@ -216,8 +213,8 @@ auto}
 .week.is-power-on .night .row{animation:rise-in 300ms var(--ease) both;animation-delay:calc(700ms + var(--n,0) * 32ms)}
 .week.is-power-on .strip circle{animation:dot-in 180ms var(--ease) both;animation-delay:calc(760ms + var(--n,0) * 32ms + var(--j,0) * 14ms)}
 .week.is-power-on .mini .col{animation:dot-in 200ms var(--ease) both;animation-delay:calc(760ms + var(--n,0) * 32ms + var(--i,0) * 8ms)}
-.is-step-next .answer,.is-step-next .summary,.is-step-next .when,.is-step-next .meta-when{animation:step-next-in 280ms var(--ease) both}
-.is-step-prev .answer,.is-step-prev .summary,.is-step-prev .when,.is-step-prev .meta-when{animation:step-prev-in 280ms var(--ease) both}
+.is-step-next .answer,.is-step-next .summary,.is-step-next .when,.is-step-next .meta-when,.is-tx-next .answer,.is-tx-next .summary,.is-tx-next .when,.is-tx-next .meta-when{animation:step-next-in 240ms var(--ease) both}
+.is-step-prev .answer,.is-step-prev .summary,.is-step-prev .when,.is-step-prev .meta-when,.is-tx-prev .answer,.is-tx-prev .summary,.is-tx-prev .when,.is-tx-prev .meta-when{animation:step-prev-in 240ms var(--ease) both}
 .is-step-next .dial-svg .col{animation:col-power 220ms var(--ease) both;animation-delay:calc(var(--i) * 8ms)}
 .is-step-prev .dial-svg .col{animation:col-power 220ms var(--ease) both;animation-delay:calc((35 - var(--i)) * 8ms)}
 .is-step-next .dial-svg .win:not(.win-unsure),.is-step-prev .dial-svg .win:not(.win-unsure){opacity:0;stroke-dasharray:var(--len,300);stroke-dashoffset:var(--len,300);animation:arc-draw 320ms var(--ease) 160ms both}
