@@ -241,10 +241,11 @@ svg { display: block; }
 .m-dark { fill: var(--speck); }
 
 .stars { opacity: var(--star-vis, 0); pointer-events: none; transition: opacity 320ms var(--ease); }
-.st-bright line { stroke: var(--ink); stroke-width: 0.75; opacity: 0.68; }
-.st-bright circle { fill: var(--ink); opacity: 0.95; }
-.st-dim { fill: var(--ink); opacity: 0.55; }
-@keyframes star-breath { 0%, 100% { opacity: 1; } 50% { opacity: 0.52; } }
+.st-link { stroke: var(--ink); stroke-width: 0.6; opacity: 0.11; }
+.st-ring { fill: none; stroke: var(--ink); stroke-width: 0.7; opacity: 0.36; }
+.st-core { fill: var(--ink); opacity: 0.92; }
+.st-dim { fill: var(--ink); opacity: 0.52; }
+@keyframes star-breath { 0%, 100% { opacity: 1; } 50% { opacity: 0.56; } }
 @keyframes star-in { from { opacity: 0; } to { opacity: var(--star-vis, 0); } }
 
 .dial-svg .scan {

@@ -99,27 +99,27 @@ function windowOf(night, S) {
 }
 
 const CHART_N = [
-  [[0.14, 0.14, 1], [0.11, 0.34, 0.85], [0.82, 0.14, 0.95], [0.91, 0.42, 0.8], [0.05, 0.56, 0.75], [0.74, 0.08, 0.7]], // Winter: Sirius, Rigel, Capella, Betelgeuse, Procyon, Aldebaran
-  [[0.18, 0.14, 1], [0.85, 0.20, 0.9], [0.10, 0.46, 0.8], [0.92, 0.52, 0.75], [0.28, 0.09, 0.7]],                        // Spring: Arcturus, Spica, Regulus, Pollux, Castor
-  [[0.16, 0.12, 1], [0.84, 0.15, 0.95], [0.90, 0.45, 0.9], [0.09, 0.48, 0.8], [0.73, 0.09, 0.75]],                       // Summer: Vega, Deneb, Altair, Arcturus, Antares
-  [[0.82, 0.16, 1], [0.15, 0.22, 0.9], [0.91, 0.48, 0.85], [0.08, 0.52, 0.8], [0.26, 0.10, 0.75]]                        // Autumn: Deneb, Capella, Fomalhaut, Altair, Aldebaran
+  [[0.14, 0.14, 1], [0.11, 0.34, 0.85], [0.82, 0.14, 0.95], [0.91, 0.42, 0.8], [0.05, 0.56, 0.75], [0.74, 0.08, 0.7]],
+  [[0.18, 0.14, 1], [0.85, 0.20, 0.9], [0.10, 0.46, 0.8], [0.92, 0.52, 0.75], [0.28, 0.09, 0.7]],
+  [[0.16, 0.12, 1], [0.84, 0.15, 0.95], [0.90, 0.45, 0.9], [0.09, 0.48, 0.8], [0.73, 0.09, 0.75]],
+  [[0.82, 0.16, 1], [0.15, 0.22, 0.9], [0.91, 0.48, 0.85], [0.08, 0.52, 0.8], [0.26, 0.10, 0.75]]
 ];
 const CHART_S = [
-  [[0.86, 0.16, 1], [0.16, 0.18, 0.95], [0.92, 0.48, 0.85], [0.08, 0.46, 0.8], [0.27, 0.09, 0.75]],                      // S-Summer: Canopus, Sirius, Achernar, Rigel, Procyon
-  [[0.15, 0.14, 1], [0.84, 0.16, 0.95], [0.10, 0.50, 0.85], [0.91, 0.44, 0.8], [0.74, 0.09, 0.75]],                      // S-Autumn: Alpha Cen, Crux, Canopus, Spica, Hadar
-  [[0.84, 0.14, 1], [0.16, 0.16, 0.95], [0.90, 0.46, 0.85], [0.09, 0.48, 0.8], [0.26, 0.09, 0.75]],                      // S-Winter: Antares, Alpha Cen, Altair, Crux, Vega
-  [[0.17, 0.16, 1], [0.85, 0.18, 0.9], [0.09, 0.48, 0.85], [0.91, 0.50, 0.8], [0.73, 0.09, 0.75]]                        // S-Spring: Achernar, Fomalhaut, Canopus, Altair, Formalhaut
+  [[0.86, 0.16, 1], [0.16, 0.18, 0.95], [0.92, 0.48, 0.85], [0.08, 0.46, 0.8], [0.27, 0.09, 0.75]],
+  [[0.15, 0.14, 1], [0.84, 0.16, 0.95], [0.10, 0.50, 0.85], [0.91, 0.44, 0.8], [0.74, 0.09, 0.75]],
+  [[0.84, 0.14, 1], [0.16, 0.16, 0.95], [0.90, 0.46, 0.85], [0.09, 0.48, 0.8], [0.26, 0.09, 0.75]],
+  [[0.17, 0.16, 1], [0.85, 0.18, 0.9], [0.09, 0.48, 0.85], [0.91, 0.50, 0.8], [0.73, 0.09, 0.75]]
 ];
 
 function starVisibility(night) {
-  if (!night) return 0.28;                               // first-visit ghost sky: quiet hint
-  if (noNight(night) || night.noData) return 0;          // sun up or no data
+  if (!night) return 0.30;
+  if (noNight(night) || night.noData) return 0;
   const v = night.verdict;
-  if (v === 'poor') return 0.04;                         // clouds/fog/rain hide the stars
-  if (v === 'promising') return 0.28;
+  if (v === 'poor') return 0.08;
+  if (v === 'promising') return 0.30;
   const moon = (night.factors && night.factors.moon) || {};
-  const moonWash = moon.upInWindow ? clamp(num(moon.illumination, 0), 0, 1) * 0.22 : 0;
-  return v === 'perfect' ? Math.max(0.55, 0.88 - moonWash) : Math.max(0.32, 0.54 - moonWash);
+  const moonWash = moon.upInWindow ? clamp(num(moon.illumination, 0), 0, 1) * 0.20 : 0;
+  return v === 'perfect' ? Math.max(0.60, 0.90 - moonWash) : Math.max(0.36, 0.56 - moonWash);
 }
 
 function starField(night, south) {
@@ -128,32 +128,42 @@ function starField(night, south) {
   const m = night && night.date ? dateParts(night.date).m : new Date().getUTCMonth();
   const season = m === 11 || m <= 1 ? 0 : m <= 4 ? 1 : m <= 7 ? 2 : 3;
   const bright = (south ? CHART_S : CHART_N)[season];
+  const pts = bright.map(([nx, ny, w]) => [10 + nx * (DIAL_W - 20), 8 + ny * (DIAL_H - 28), w]);
   let out = '';
 
-  bright.forEach(([nx, ny, w], idx) => {
-    const x = 10 + nx * (DIAL_W - 20), y = 8 + ny * (DIAL_H - 28);
-    const arm = 2.4 + w * 1.4;
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[j];
+      const sameSide = (x1 < CX && x2 < CX) || (x1 > CX && x2 > CX);
+      const dist = Math.hypot(x2 - x1, y2 - y1);
+      if (sameSide && dist > 18 && dist < 85) {
+        out += '<line class="st-link" x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '"/>';
+      }
+    }
+  }
+
+  pts.forEach(([x, y, w], idx) => {
+    const ringR = 3.8 + w * 1.3;
+    const dotR = 0.85 + w * 0.42;
     const tw = idx % 2 === 0 ? ' st-tw' : '';
     const dur = (5.4 + (idx % 3) * 1.1).toFixed(1);
     const del = (idx * 0.9).toFixed(1);
     out += '<g class="st-bright' + tw + '" style="--sd:' + dur + 's;--sl:' + del + 's">' +
-      '<line x1="' + f(x - arm) + '" y1="' + f(y) + '" x2="' + f(x + arm) + '" y2="' + f(y) + '"/>' +
-      '<line x1="' + f(x) + '" y1="' + f(y - arm) + '" x2="' + f(x) + '" y2="' + f(y + arm) + '"/>' +
-      '<circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(0.65 + w * 0.35) + '"/></g>';
+      '<circle class="st-ring" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(ringR) + '"/>' +
+      '<circle class="st-core" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(dotR) + '"/></g>';
   });
 
   let seed = (season + 1) * 9301 + (south ? 49297 : 12347);
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   let placed = 0;
-  for (let tries = 0; tries < 90 && placed < 30; tries++) {
+  for (let tries = 0; tries < 95 && placed < 32; tries++) {
     const x = 8 + rnd() * (DIAL_W - 16);
     const y = 6 + rnd() * (DIAL_H - 22);
     const dCenter = Math.hypot(x - CX, CY - y);
-
     const inOuterSky = dCenter > R_TICK + 18;
     const inInnerArch = dCenter > 30 && dCenter < R0 - 7 && Math.hypot(x - CX, (CY - 28) - y) > 27;
     if (!inOuterSky && !inInnerArch) continue;
-    const r = 0.45 + rnd() * 0.48;
+    const r = 0.55 + rnd() * 0.45;
     const tw = placed % 5 === 0 ? ' st-tw' : '';
     const dur = (5.2 + rnd() * 2.4).toFixed(1);
     const del = (rnd() * 4.5).toFixed(1);

@@ -182,6 +182,23 @@ function setState() {      // status changed but the forecast on screen did not
   document.documentElement.dataset.state = !S.place ? 'first' : S.forecast ? (S.error ? 'stale' : S.status === 'refreshing' ? 'refreshing' : 'answer') : S.error ? S.error : 'loading';
 }
 
+function moonFaviconSvg(verdict, phase, south) {
+  const p = typeof phase === 'number' && isFinite(phase) ? ((phase % 1) + 1) % 1 : 0;
+  const r = 7.2, c = Math.cos(2 * Math.PI * p), rx = Math.abs(c) * r;
+  const wax = p < 0.5, flip = south ? !wax : wax;
+  const s1 = flip ? 1 : 0;
+  const s2 = (flip ? c > 0 : c < 0) ? 0 : 1;
+  const lit = p > 0.02 && p < 0.98
+    ? '<path d="M16 ' + (16 - r) + 'A' + r + ' ' + r + ' 0 0 ' + s1 + ' 16 ' + (16 + r) + 'A' + rx.toFixed(2) + ' ' + r + ' 0 0 ' + s2 + ' 16 ' + (16 - r) + 'Z" fill="' + (verdict === 'poor' ? '#a39f96' : '#ece8df') + '"/>'
+    : p <= 0.02 ? '' : '<circle cx="16" cy="16" r="' + r + '" fill="' + (verdict === 'poor' ? '#a39f96' : '#ece8df') + '"/>';
+  let ring = '<circle cx="16" cy="16" r="13" fill="none" stroke="#5c5954" stroke-width="2"/>';
+  if (verdict === 'perfect') ring = '<circle cx="16" cy="16" r="13" fill="none" stroke="#ff4a1c" stroke-width="2.5"/>';
+  else if (verdict === 'nearly') ring = '<circle cx="16" cy="16" r="13" fill="none" stroke="#3d3b38" stroke-width="2"/><path d="M16 3A13 13 0 0 1 16 29" fill="none" stroke="#ff4a1c" stroke-width="2.5"/>';
+  else if (verdict === 'promising') ring = '<circle cx="16" cy="16" r="13" fill="none" stroke="#ece8df" stroke-width="1.8" stroke-dasharray="3 2.5"/>';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15.5" fill="#0b0b0a"/>' + ring + '<circle cx="16" cy="16" r="' + r + '" fill="#1f1e1c"/>' + lit + '</svg>';
+  return 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
+
 function setHead() {
   const night = S.forecast && S.forecast.nights[0];
   const name = S.place && shortName(S.place.name);
@@ -194,8 +211,13 @@ function setHead() {
   } else if (name) title = name + ' · Is it starry?';
   document.title = title;
   const link = $('favicon');
-  const href = 'icons/' + icon + '.svg';
-  if (link && link.getAttribute('href') !== href) link.setAttribute('href', href);
+  if (link) {
+    const phase = night && night.factors && night.factors.moon && night.factors.moon.phase;
+    const south = !!(S.forecast && S.forecast.location && S.forecast.location.lat < 0);
+    const href = night ? moonFaviconSvg(icon, phase, south) : 'icons/unknown.svg';
+    if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+    link.dataset.verdict = icon;
+  }
 }
 
 function say(msg) { const el = $('live'); if (el) el.textContent = msg; }
