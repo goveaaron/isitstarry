@@ -34,14 +34,19 @@ return Math.floor(hours / 24) + ' d ago';
 }
 const verdictOf = (n) => VERDICT[n && n.verdict] || VERDICT.poor;
 const vClass = (n) => 'v-' + (VERDICT[n.verdict] ? n.verdict : 'poor') + (unsure(n) ? ' is-unsure' : '');
+function themeBtn() {
+const light = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light';
+return '<button class="link theme-btn" type="button" data-action="toggle-theme" aria-pressed="' + (light ? 'true' : 'false') + '" title="' + (light ? 'Switch to dark mode' : 'Switch to light mode') + '">[◐] ' + (light ? 'Dark' : 'Light') + '</button>';
+}
 export function barRight(S) {
-if (!S.place) return '<span class="quiet">No place set</span>';
+if (!S.place) return '<span class="quiet">No place set</span>' + themeBtn();
 const busy = S.status === 'refreshing' ? 'Updating' : S.status === 'loading' ? 'Looking' : '';
 return '<span class="bar-status" id="bar-status">' + busy + '</span>' +
 '<button class="place" data-action="toggle-setup" aria-expanded="' + (S.setup.open ? 'true' : 'false') + '" aria-controls="setup" title="Change place, gear or sky">' +
 '<b>' + esc(shortName(S.place.name) || 'My place') + '</b><span class="place-co">' + coords(S.place) + '</span>' +
 '<span class="place-eq" aria-hidden="true">[' + (S.setup.open ? '×' : '=') + ']</span>' +
-'<span class="sr-only">' + (S.setup.open ? 'Close settings' : 'Change place, gear or sky') + '</span></button>';
+'<span class="sr-only">' + (S.setup.open ? 'Close settings' : 'Change place, gear or sky') + '</span></button>' +
+themeBtn();
 }
 export function notice(S) {
 const rows = [];
@@ -106,7 +111,7 @@ return '<div class="setup-in">' +
 '<p class="set-full">' + esc((S.place && S.place.name) || 'My place') + '</p>' + whereForm(S) + '</div>' +
 '<fieldset class="set"><legend class="rule"><span>Your gear</span><span>Used for targets</span></legend><div class="opts">' + options('gear', GEAR, S.settings.gear) + '</div></fieldset>' +
 '<fieldset class="set"><legend class="rule"><span>Sky darkness</span><span>' + (S.settings.sky === 'auto' ? 'Auto: ' + label(SKY, (S.place && S.place.sky) || 'suburb') : 'Override') + '</span></legend><div class="opts">' + options('sky', SKY, S.settings.sky, guess) + '</div></fieldset>' +
-'<p class="setup-foot"><span>Kept in this browser only</span><button class="link" data-action="toggle-setup">[×] Close</button></p>' +
+'<p class="setup-foot"><span>Kept in this browser only</span><span class="setup-foot-acts">' + themeBtn() + '<button class="link" data-action="toggle-setup">[×] Close</button></span></p>' +
 '</div>';
 }
 function whenBlock(night, tz) {
@@ -160,7 +165,7 @@ return off === 1 ? 'Tomorrow' : 'In ' + off + ' nights';
 }
 function calendarActs(fc, night, index, place) {
 const ev = eventFor(night, place, fc);
-const shareBtn = '<button class="act" type="button" data-action="share-card" data-index="' + index + '">[↓] Share card</button>';
+const shareBtn = '<button class="act" type="button" data-action="open-share" data-index="' + index + '">[↗] Share</button>';
 if (!ev) return '<div class="acts"><span class="lbl">Share</span>' + shareBtn + '</div>';
 return '<div class="acts"><span class="lbl">Add to calendar</span>' +
 '<button class="act" type="button" data-action="ics" data-index="' + index + '">[↓] Calendar file</button>' +

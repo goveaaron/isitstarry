@@ -7,7 +7,8 @@
 <meta name="description" content="Is it starry? for Chrome: live Moon-phase and sky-verdict toolbar icon, 7-night astrophotography dial popup, and optional Google Calendar events on clear nights.">
 <meta name="theme-color" content="#0b0b0a">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<script src="js/theme.js"></script>
 <link rel="canonical" href="https://isitstarry.com/extension.html">
 <link rel="preload" href="fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
@@ -57,7 +58,7 @@
 <header class="bar">
   <div class="wrap bar-in">
     <p class="brand"><a href="./">Is it starry?</a></p>
-    <div class="bar-right"><a class="link" href="./">[←] Back to the sky</a></div>
+    <div class="bar-right"><button class="link theme-btn" type="button" data-action="toggle-theme" aria-pressed="false">[◐] Light</button><a class="link" href="./">[←] Back to the sky</a></div>
   </div>
 </header>
 

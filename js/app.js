@@ -995,21 +995,19 @@ locate,
 retry() { S.error = null; load(); },
 refresh() { if (S.place && S.status !== 'loading' && S.status !== 'refreshing') { S.error = null; load(); } },
 ics(el) { downloadIcs(Number(el.dataset.index)); },
-async 'share-card'(el) {
+'toggle-theme'() {
+const next = window.__starryTheme ? window.__starryTheme.toggle() : (document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+say(next === 'light' ? 'Light mode.' : 'Dark mode.');
+},
+async 'open-share'(el) {
 if (!S.forecast || el.dataset.busy === '1') return;
 el.dataset.busy = '1';
 const idx = Number(el.dataset.index);
 try {
-const { shareCard } = await import('./share.js');
-const res = await shareCard(S.forecast, idx, S.place && S.place.name);
-if (res === 'shared' || res === 'downloaded') {
-el.textContent = res === 'shared' ? '[✓] Shared card' : '[✓] Saved card';
-say(res === 'shared' ? 'Sky card shared.' : 'Sky card saved.');
-clearTimeout(el._shareTimer);
-el._shareTimer = setTimeout(() => { if (el.isConnected) el.textContent = '[↓] Share card'; }, 2200);
-}
+const { openShareStudio } = await import('./share.js');
+await openShareStudio(S.forecast, idx, S.place && S.place.name, el);
 } catch {
-say('Could not create share card.');
+say('Could not open share studio.');
 } finally {
 delete el.dataset.busy;
 }
@@ -1048,6 +1046,7 @@ S.error = null;
 load();
 });
 document.addEventListener('keydown', (e) => {
+if (document.body.classList.contains('has-modal')) return;
 if (e.key === 'Escape') {
 if (S.place && S.setup.open) { actions['toggle-setup'](); return; }
 if (document.activeElement && document.activeElement.classList.contains('dial')) {
