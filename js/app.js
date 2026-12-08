@@ -208,7 +208,7 @@ return 'data:image/svg+xml,' + encodeURIComponent(svg);
 function setHead() {
 const night = S.forecast && S.forecast.nights[0];
 const name = S.place && shortName(S.place.name);
-let title = 'Is it starry? One answer: is tonight worth setting up for astrophotography';
+let title = "Is it starry? — Tonight's astrophotography forecast";
 let icon = 'unknown';
 if (night) {
 const v = view.VERDICT[night.verdict] || view.VERDICT.poor;

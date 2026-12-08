@@ -4,15 +4,15 @@
    It never touches requests to other sites: weather and place lookups always
    go straight to the network. No push, no background sync. */
 
-const VERSION = 'starry-v2';
+const VERSION = 'starry-v3';
 const SHELL = [
-  './', 'index.html', 'privacy.html', '404.html', 'manifest.webmanifest',
+  './', 'index.html', 'extension.html', 'privacy.html', '404.html', 'manifest.webmanifest',
   'css/fonts.css', 'css/tokens.css', 'css/site.css',
   'js/app.js', 'js/view.js', 'js/draw.js', 'js/util.js', 'js/calendar.js',
   /* ENGINE */ 'engine/astro.js', 'engine/errors.js', 'engine/geocode.js', 'engine/index.js', 'engine/score.js', 'engine/validate.js', 'engine/weather.js', /* /ENGINE */
   'fonts/Geist.woff2', 'fonts/GeistMono.woff2',
   'icons/perfect.svg', 'icons/nearly.svg', 'icons/promising.svg', 'icons/poor.svg', 'icons/unknown.svg',
-  'icons/icon-192.png', 'icons/apple-touch-icon.png', 'favicon.ico'
+  'icons/favicon-48.png', 'icons/favicon-96.png', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'favicon.ico'
 ];
 
 self.addEventListener('install', (event) => {
