@@ -332,6 +332,10 @@ mOut += '<circle cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" r="' + f(2.5 * to.u) 
 }
 mArcs.innerHTML = mOut;
 }
+const auSlot = svg.querySelector('.aurora-slot');
+if (auSlot) auSlot.innerHTML = to.auroraHtml || '';
+const issSlot = svg.querySelector('.iss-slot');
+if (issSlot) issSlot.innerHTML = to.issHtml || '';
 const winPath = winSlot.querySelector('path');
 const winA = winSlot.querySelector('.win-a');
 const winB = winSlot.querySelector('.win-b');
@@ -991,6 +995,25 @@ locate,
 retry() { S.error = null; load(); },
 refresh() { if (S.place && S.status !== 'loading' && S.status !== 'refreshing') { S.error = null; load(); } },
 ics(el) { downloadIcs(Number(el.dataset.index)); },
+async 'share-card'(el) {
+if (!S.forecast || el.dataset.busy === '1') return;
+el.dataset.busy = '1';
+const idx = Number(el.dataset.index);
+try {
+const { shareCard } = await import('./share.js');
+const res = await shareCard(S.forecast, idx, S.place && S.place.name);
+if (res === 'shared' || res === 'downloaded') {
+el.textContent = res === 'shared' ? '[✓] Shared card' : '[✓] Saved card';
+say(res === 'shared' ? 'Sky card shared.' : 'Sky card saved.');
+clearTimeout(el._shareTimer);
+el._shareTimer = setTimeout(() => { if (el.isConnected) el.textContent = '[↓] Share card'; }, 2200);
+}
+} catch {
+say('Could not create share card.');
+} finally {
+delete el.dataset.busy;
+}
+},
 'keep-place'() {
 if (!S.place) return;
 S.saved = S.place; S.viewing = false;

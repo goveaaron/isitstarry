@@ -16,6 +16,9 @@ import {
   addDaysToDateStr
 } from './astro.js';
 import { createEngineError } from './errors.js';
+import { getNightTargets } from './targets.js';
+import { parseKpForecast, evaluateNightAurora } from './aurora.js';
+import { parseIssElements, findIssPasses } from './passes.js';
 
 const HOUR_MS = 3600000;
 const STEP_MS = 30 * 60 * 1000; // 30-min resolution for window search
@@ -955,6 +958,8 @@ export function scoreForecast(raw, options = {}) {
   }
   const openMeteo = raw.openMeteo ?? raw;
   const sevenTimer = raw.sevenTimer ?? null;
+  const kpRows = parseKpForecast(raw.kpForecast ?? null);
+  const issElements = parseIssElements(raw.issTle ?? null);
 
   const { lat, lon, sky, gear, now, name } = validateOptions(
     options,
@@ -1330,6 +1335,51 @@ export function scoreForecast(raw, options = {}) {
       });
     }
 
+    const targets = getNightTargets({
+      lat,
+      lon,
+      timezone,
+      sky,
+      window: windowObj,
+      darkStart: searchStart,
+      darkEnd: searchEnd,
+      minSunAlt: astro.minSunAlt,
+      moon: astro.moon,
+      moonUpInWindow
+    });
+
+    const aurora = evaluateNightAurora({
+      kpRows,
+      darkStartMs: searchStart ? searchStart.getTime() : NaN,
+      darkEndMs: searchEnd ? searchEnd.getTime() : NaN,
+      lat,
+      lon,
+      verdict
+    });
+
+    // Scan the next 3 nights (dayIdx 0..2) across the full twilight-to-twilight darkness span
+    const passScanStartMs = astro.sunset
+      ? astro.sunset.getTime()
+      : searchStart
+        ? searchStart.getTime()
+        : spanStartMs;
+    const passScanEndMs = astro.sunrise
+      ? astro.sunrise.getTime()
+      : searchEnd
+        ? searchEnd.getTime()
+        : spanEndMs;
+    const passes =
+      dayIdx < 3 && issElements && astro.minSunAlt < -6
+        ? findIssPasses({
+            issElements,
+            scanStartMs: passScanStartMs,
+            scanEndMs: passScanEndMs,
+            lat,
+            lon,
+            timezone
+          })
+        : [];
+
     const nightObj = {
       date: dateStr,
       verdict,
@@ -1342,7 +1392,10 @@ export function scoreForecast(raw, options = {}) {
       blockers,
       factors,
       hourly,
-      events
+      events,
+      targets,
+      aurora,
+      passes
     };
     if (noWeatherData) nightObj.noData = true;
     nights.push(nightObj);

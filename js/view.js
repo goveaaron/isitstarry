@@ -160,10 +160,12 @@ return off === 1 ? 'Tomorrow' : 'In ' + off + ' nights';
 }
 function calendarActs(fc, night, index, place) {
 const ev = eventFor(night, place, fc);
-if (!ev) return '';
+const shareBtn = '<button class="act" type="button" data-action="share-card" data-index="' + index + '">[↓] Share card</button>';
+if (!ev) return '<div class="acts"><span class="lbl">Share</span>' + shareBtn + '</div>';
 return '<div class="acts"><span class="lbl">Add to calendar</span>' +
-'<button class="act" data-action="ics" data-index="' + index + '">[↓] Calendar file</button>' +
-'<a class="act" href="' + esc(googleUrl(ev)) + '" target="_blank" rel="noopener noreferrer" data-cal="google">[↗] Google Calendar</a></div>';
+'<button class="act" type="button" data-action="ics" data-index="' + index + '">[↓] Calendar file</button>' +
+'<a class="act" href="' + esc(googleUrl(ev)) + '" target="_blank" rel="noopener noreferrer" data-cal="google">[↗] Google Calendar</a>' +
+shareBtn + '</div>';
 }
 function stepNav(index, total) {
 const b = (dir, name, sym, off) => '<button class="link step-btn" data-action="step" data-dir="' + dir + '" aria-label="' + name + '"' +
@@ -190,10 +192,18 @@ s += '<div class="meta"><span class="meta-when">' + when + ' <i>·</i> ' + dayLo
 (o.total > 1 ? stepNav(index, o.total) : '') + '</span></div>';
 s += '<h2 class="answer" id="ans-' + index + '">' + v.answer + '</h2>';
 s += whenBlock(night, tz);
+const earlyBits = [];
+const au = night.aurora;
+if (au && au.level && au.level !== 'none') {
+const auLbl = au.level === 'likely' ? 'Aurora likely' : 'Aurora possible';
+const kp = typeof au.kpMax === 'number' ? ' <i>·</i> Kp ' + au.kpMax.toFixed(1) : '';
+earlyBits.push('<span class="aurora-tag aurora-' + (au.level === 'likely' ? 'likely' : 'possible') + '">' + auLbl + kp + '</span>');
+}
 if (unsure(night) && !night.noData) {
 const firm = dateParts(o.tonight, Math.max(1, off - 3));
-s += '<p class="early"><span>Too early to call <i>·</i> firms up ' + firm.day + ' ' + firm.dd + '</span></p>';
+earlyBits.push('<span>Too early to call <i>·</i> firms up ' + firm.day + ' ' + firm.dd + '</span>');
 }
+if (earlyBits.length) s += '<p class="early">' + earlyBits.join('') + '</p>';
 s += '<p class="summary">' + esc(night.summary || night.headline || '') + '</p>';
 s += '<figure class="dial" data-draw="dial" data-night="' + index + '"' +
 (readable ? ' tabindex="0" role="slider" aria-label="Hour by hour. Left and right arrows read each hour." aria-valuemin="0" aria-valuemax="' + (h.length - 1) + '" aria-valuenow="0" aria-valuetext="Not reading"' : '') +
@@ -259,6 +269,8 @@ return '<ul class="legend" aria-label="How to read the drawing">' +
 '<li><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="1" class="d-speck"/></svg>' + (night.noData ? 'No forecast data' : anyObscured(night) ? 'Cloud, fog, rain or twilight' : 'Cloud or twilight') + '</li>' +
 (night.window && !noNight(night) ? '<li><svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path d="M1 6h14" class="win' + (unsure(night) ? ' win-unsure' : '') + '"/></svg>' + (unsure(night) ? 'Likely window' : 'Best window') + '</li>' : '') +
 '<li><svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path d="M1 6h10" class="moon-arc"/><circle cx="12.5" cy="6" r="2.5" class="moon-end"/></svg>Moon is up</li>' +
+(night.aurora && night.aurora.level && night.aurora.level !== 'none' ? '<li><svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true"><path d="M1 7q3.5-3 7 0t7 0" class="aurora-line"/></svg>Aurora chance</li>' : '') +
+(Array.isArray(night.passes) && night.passes.length ? '<li><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 2L10 6L6 10L2 6Z" class="iss-dia"/></svg>ISS pass</li>' : '') +
 (unsure(night) ? '<li><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="3.5" class="d-hollow"/></svg>Hollow = not sure yet</li>' : '') +
 '</ul>';
 }
@@ -287,11 +299,39 @@ if (ev.length) {
 o += '<section class="block">' + rule('Also up', ev.length) + '<ul class="events events-notes">' +
 ev.map((e) => '<li><b>' + esc(e.name) + '</b><span>' + esc(e.note || '') + '</span></li>').join('') + '</ul></section>';
 }
+const au = night.aurora;
+if (au && au.level && au.level !== 'none') {
+const auLbl = au.level === 'likely' ? 'Aurora likely' : 'Aurora possible';
+const kp = typeof au.kpMax === 'number' ? 'Kp ' + au.kpMax.toFixed(1) : '';
+o += '<section class="block aurora-block">' + rule('Aurora', kp) +
+'<p class="aurora-detail"><b>' + auLbl + (kp ? ' <i>·</i> ' + kp : '') + '</b><span>' + esc(au.note || '') + '</span></p></section>';
+}
+const passes = Array.isArray(night.passes) ? night.passes : [];
+if (passes.length) {
+o += '<section class="block iss-block">' + rule('ISS pass', passes.length) + '<ul class="events events-notes iss-list">' +
+passes.map((p) => {
+const spanClk = time(p.start, tz) + '–' + time(p.end, tz);
+return '<li class="iss-row"><b>' + esc(p.name || 'ISS') + ' <i>·</i> ' + spanClk + ' <i>·</i> ' + Math.round(num(p.maxAlt, 0)) + '° ' + esc(p.startDir || '') + ' → ' + esc(p.endDir || '') + '</b>' +
+'<span>' + esc(p.note || '') + '</span></li>';
+}).join('') + '</ul></section>';
+}
 o += '</div>';
 o += '<section class="block d-col d-nums">' + rule('The numbers', night.noData ? 'No score' : 'Score ' + Math.round(num(night.score, 0)) + ' / 100') + factors(night, tz) + '</section>';
-o += '<section class="block d-col d-hours">' + rule('Hour by hour', 'Bigger dot = clearer') +
+o += '<div class="d-col d-hours"><section class="block">' + rule('Hour by hour', 'Bigger dot = clearer') +
 '<figure class="hours-fig" data-draw="hours" data-night="' + index + '"></figure>' +
 '<p class="conf">Forecast confidence ' + esc(night.confidence || '–') + '</p></section>';
+const topTargets = night.verdict !== 'poor' && Array.isArray(night.targets) ? night.targets.slice(0, 3) : [];
+if (topTargets.length) {
+o += '<section class="block targets-block">' + rule("Tonight's targets", topTargets.length) +
+'<ol class="targets-tbl">' + topTargets.map((tg) =>
+'<li class="target-row"><div class="lead"><b class="t-name">' + esc(tg.name) + '</b>' +
+(tg.catalog ? '<span class="t-cat">' + esc(tg.catalog) + '</span>' : '') +
+'<span class="dots-lead"></span>' +
+'<span class="t-peak">' + esc(tg.peakTime || '–') + ' <i>·</i> ' + Math.round(num(tg.peakAlt, 0)) + '° ' + esc(tg.direction || '') + '</span></div>' +
+(tg.note ? '<p class="t-tip">' + esc(tg.note) + '</p>' : '') + '</li>'
+).join('') + '</ol></section>';
+}
+o += '</div>';
 o += '</div>';
 return o;
 }

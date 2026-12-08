@@ -7,7 +7,11 @@ const SKIES = new Set(['city', 'suburb', 'rural', 'dark']);
 const GOOD_FOR = new Set(['deep-sky', 'moon', 'planets', 'wide-field', 'star-trails']);
 const TRANSPARENCIES = new Set(['excellent', 'good', 'average', 'poor']);
 const DEW_RISKS = new Set(['low', 'moderate', 'high']);
+const TARGET_DIRS = new Set(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW', 'Overhead']);
+const PASS_DIRS = new Set(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']);
+const AURORA_LEVELS = new Set(['none', 'possible', 'likely']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const CLOCK_24_RE = /^\d{2}:\d{2}$/;
 const AMPM_RE = /\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b/i;
 
 function isFiniteNum(v) {
@@ -260,6 +264,60 @@ export function validateForecast(forecast) {
         check(typeof e?.name === 'string' && e.name.length > 0, `${p}.events[${ei}].name invalid`);
         check(typeof e?.note === 'string' && e.note.length > 0, `${p}.events[${ei}].note invalid`);
       });
+    }
+
+    // targets (additive optional)
+    if (n.targets !== undefined) {
+      check(Array.isArray(n.targets) && n.targets.length <= 3, `${p}.targets must be an array of at most 3 items`);
+      if (Array.isArray(n.targets)) {
+        n.targets.forEach((t, ti) => {
+          const tp = `${p}.targets[${ti}]`;
+          check(typeof t?.name === 'string' && t.name.length > 0, `${tp}.name invalid`);
+          check(typeof t?.catalog === 'string' && t.catalog.length > 0, `${tp}.catalog invalid`);
+          check(typeof t?.type === 'string' && t.type.length > 0, `${tp}.type invalid`);
+          check(typeof t?.peakTime === 'string' && CLOCK_24_RE.test(t.peakTime), `${tp}.peakTime invalid: ${t?.peakTime}`);
+          check(isRange(t?.peakAlt, 20, 90), `${tp}.peakAlt must be 20..90, got ${t?.peakAlt}`);
+          check(TARGET_DIRS.has(t?.direction), `${tp}.direction invalid: ${t?.direction}`);
+          check(typeof t?.note === 'string' && t.note.length > 0, `${tp}.note invalid`);
+          check(!AMPM_RE.test(t?.note || ''), `${tp}.note must use 24h clock: "${t?.note}"`);
+          check(!(t?.note || '').includes('—'), `${tp}.note must not contain em dash: "${t?.note}"`);
+        });
+      }
+    }
+
+    // aurora (additive optional: object or null)
+    if (n.aurora !== undefined && n.aurora !== null) {
+      const a = n.aurora;
+      check(typeof a === 'object', `${p}.aurora must be an object or null`);
+      if (a && typeof a === 'object') {
+        check(isRange(a.kpMax, 0, 9), `${p}.aurora.kpMax invalid: ${a.kpMax}`);
+        check(isRange(a.threshold, 0, 9), `${p}.aurora.threshold invalid: ${a.threshold}`);
+        check(AURORA_LEVELS.has(a.level), `${p}.aurora.level invalid: ${a.level}`);
+        check(typeof a.note === 'string' && a.note.length > 0, `${p}.aurora.note invalid`);
+        check(!AMPM_RE.test(a.note || ''), `${p}.aurora.note must use 24h clock: "${a.note}"`);
+        check(!(a.note || '').includes('—'), `${p}.aurora.note must not contain em dash: "${a.note}"`);
+      }
+    }
+
+    // passes (additive optional)
+    if (n.passes !== undefined) {
+      check(Array.isArray(n.passes) && n.passes.length <= 2, `${p}.passes must be an array of at most 2 items`);
+      if (Array.isArray(n.passes)) {
+        n.passes.forEach((ps, pi) => {
+          const pp = `${p}.passes[${pi}]`;
+          check(typeof ps?.name === 'string' && ps.name.length > 0, `${pp}.name invalid`);
+          check(isIsoDate(ps?.start), `${pp}.start invalid ISO: ${ps?.start}`);
+          check(isIsoDate(ps?.peak), `${pp}.peak invalid ISO: ${ps?.peak}`);
+          check(isIsoDate(ps?.end), `${pp}.end invalid ISO: ${ps?.end}`);
+          check(isRange(ps?.durationMin, 1, 20), `${pp}.durationMin invalid: ${ps?.durationMin}`);
+          check(isRange(ps?.maxAlt, 20, 90), `${pp}.maxAlt must be 20..90, got ${ps?.maxAlt}`);
+          check(PASS_DIRS.has(ps?.startDir), `${pp}.startDir invalid: ${ps?.startDir}`);
+          check(PASS_DIRS.has(ps?.endDir), `${pp}.endDir invalid: ${ps?.endDir}`);
+          check(typeof ps?.note === 'string' && ps.note.length > 0, `${pp}.note invalid`);
+          check(!AMPM_RE.test(ps?.note || ''), `${pp}.note must use 24h clock: "${ps?.note}"`);
+          check(!(ps?.note || '').includes('—'), `${pp}.note must not contain em dash: "${ps?.note}"`);
+        });
+      }
     }
   });
 

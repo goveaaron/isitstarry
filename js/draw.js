@@ -1,7 +1,7 @@
 import { esc, clamp, lerp, f, pad2, num, hm, time, pct, unsure, noNight, obscuredHours, dateParts, addDays, daysBetween } from './util.js';
-const darkness = (sunAlt) => Math.pow(clamp((-num(sunAlt, -30) - 4) / 14, 0, 1), 1.5);
-const clear = (cloud) => { const c = 1 - clamp(num(cloud, 0), 0, 100) / 100; return c * c; };
-function sampler(hourly, hidden) {
+export const darkness = (sunAlt) => Math.pow(clamp((-num(sunAlt, -30) - 4) / 14, 0, 1), 1.5);
+export const clear = (cloud) => { const c = 1 - clamp(num(cloud, 0), 0, 100) / 100; return c * c; };
+export function sampler(hourly, hidden) {
 if (hidden) hourly = hourly.map((h) => (hidden(h) ? { ...h, cloud: 100, cloudLow: 100, cloudMid: 100, cloudHigh: 100 } : h));
 const ts = hourly.map((h) => +new Date(h.time));
 const t0 = ts[0], t1 = ts[ts.length - 1], len = Math.max(1, t1 - t0);
@@ -71,13 +71,13 @@ cols[c] += '<circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(g.hollow ? Math
 }
 return '<g class="dots">' + cols.map((c, i) => '<g class="col" style="--i:' + i + '">' + c + '</g>').join('') + '</g>';
 }
-function windowOf(night, S) {
+export function windowOf(night, S) {
 if (!night || !night.window || !S) return null;
 const w = [clamp(S.pos(night.window.start), 0, 1), clamp(S.pos(night.window.end), 0, 1)];
 return w[1] > w[0] ? w : null;
 }
 const SESSION_SEED = (typeof window !== 'undefined' && '__skew' in window) ? 1337 : (Math.floor(Math.random() * 99991) + 1);
-function starVisibility(night) {
+export function starVisibility(night) {
 if (!night) return 0.30;
 if (noNight(night) || night.noData) return 0;
 const v = night.verdict;
@@ -155,15 +155,68 @@ out += '<defs><linearGradient id="' + gid + '" x1="0%" y1="0%" x2="100%" y2="100
 return '<g class="stars" data-seed="' + baseSeed + '" style="--star-vis:' + f(vis) + '" aria-hidden="true">' + out + '</g>';
 }
 const COLS = 36, ROWS = 9, R0 = 60, GROW = 1 + Math.PI / COLS;
-const CX = 180, CY = 172, R_WIN = 130, R_MOON = 139, R_TICK = 146;
-export const GEOM = { CX, CY, R0, R_WIN, R_MOON, R_TICK, COLS };
+const CX = 180, CY = 172, R_WIN = 130, R_MOON = 139, R_AURORA = 143, R_TICK = 146;
+export const GEOM = { CX, CY, R0, R_WIN, R_MOON, R_AURORA, R_TICK, COLS, ROWS, GROW };
 export const DIAL_W = 360, DIAL_H = 172;
 export const dialPt = (r, t) => { const a = Math.PI * (1 - t); return [CX + r * Math.cos(a), CY - r * Math.sin(a)]; };
 export const arcPath = (r, ta, tb) => {
 const a = dialPt(r, ta), b = dialPt(r, tb);
 return 'M' + f(a[0]) + ' ' + f(a[1]) + 'A' + r + ' ' + r + ' 0 0 1 ' + f(b[0]) + ' ' + f(b[1]);
 };
-function moonSegsOf(night, hourly, S) {
+function auroraWave(night) {
+const au = night && night.aurora;
+if (!au || !au.level || au.level === 'none' || noNight(night)) return '';
+const t0 = 0.24, t1 = 0.76, steps = 28;
+let d1 = '', d2 = '';
+for (let i = 0; i <= steps; i++) {
+const u = i / steps, t = lerp(t0, t1, u), env = Math.sin(u * Math.PI);
+const r1 = R_AURORA + env * 1.15 * Math.sin(u * Math.PI * 5);
+const r2 = R_AURORA + 2.1 - env * 0.9 * Math.sin(u * Math.PI * 5 + 1.1);
+const p1 = dialPt(r1, t), p2 = dialPt(r2, t);
+d1 += (i ? 'L' : 'M') + f(p1[0]) + ' ' + f(p1[1]);
+d2 += (i ? 'L' : 'M') + f(p2[0]) + ' ' + f(p2[1]);
+}
+const lvl = au.level === 'likely' ? 'likely' : 'possible';
+return '<g class="aurora-arc aurora-' + lvl + '" aria-hidden="true">' +
+'<path d="' + d1 + '" class="aurora-line"/>' +
+'<path d="' + d2 + '" class="aurora-shimmer"/></g>';
+}
+function issMarkers(night, S, tz, k, u) {
+const passes = night && Array.isArray(night.passes) ? night.passes : [];
+if (!S || !passes.length || noNight(night)) return '';
+const first = hm(new Date(S.t0).toISOString(), tz);
+let T = S.t0 + ((60 - first.m) % 60) * 60000, hour = (first.h + (first.m ? 1 : 0)) % 24;
+const majorTs = [];
+for (; T <= S.t1 + 1; T += 3600000, hour = (hour + 1) % 24) {
+const t = (T - S.t0) / (S.t1 - S.t0);
+if (hour % 3 === 0 && t > 0.035 && t < 0.965) majorTs.push(t);
+}
+const rLbl = R_TICK + 5 * u + 10 / k;
+const d = 3.2 * u;
+let out = '';
+for (let idx = 0; idx < passes.length; idx++) {
+const p = passes[idx];
+const iso = p && (p.peak || p.start);
+if (!iso) continue;
+const t = clamp(S.pos(iso), 0.04, 0.96);
+const a = dialPt(R_WIN + 4, t), b = dialPt(R_TICK + 1, t), c = dialPt(R_TICK, t);
+let tLbl = t;
+if (majorTs.some((mt) => Math.abs(mt - tLbl) < 0.068)) {
+tLbl = clamp(tLbl + (tLbl < 0.5 ? -0.072 : 0.072), 0.06, 0.94);
+}
+const lp = dialPt(rLbl, tLbl);
+const margin = 38 / k;
+const lx = clamp(lp[0], margin, DIAL_W - margin);
+const ly = Math.max(9 / k, lp[1]);
+const clk = time(iso, tz);
+out += '<g class="iss-mark" data-pass="' + idx + '">' +
+'<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="iss-tick"/>' +
+'<path d="M' + f(c[0]) + ' ' + f(c[1] - d) + 'L' + f(c[0] + d) + ' ' + f(c[1]) + 'L' + f(c[0]) + ' ' + f(c[1] + d) + 'L' + f(c[0] - d) + ' ' + f(c[1]) + 'Z" class="iss-dia"/>' +
+'<text x="' + f(lx) + '" y="' + f(ly) + '" class="t-hour t-iss">ISS ' + esc(clk) + '</text></g>';
+}
+return out;
+}
+export function moonSegsOf(night, hourly, S) {
 if (!S || noNight(night)) return [];
 const mf = (night.factors && night.factors.moon) || {};
 const pos = hourly.map((h) => S.pos(h.time));
@@ -230,6 +283,7 @@ moon.push({ lit, r: lit ? step * 0.4 : step * 0.13 });
 }
 return {
 dots, win, hollow, u, moon, moonSegs: moonSegsOf(night, hourly, S),
+auroraHtml: auroraWave(night), issHtml: issMarkers(night, S, tz, k, u),
 starsHtml: starField(night, !!opts.south), starVis: starVisibility(night),
 label: night ? 'The night from sunset to sunrise. ' + (night.summary || '') : 'An empty night dial: no forecast yet'
 };
@@ -273,6 +327,7 @@ mOut += '<circle cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" r="' + f(2.5 * u) + '
 }
 }
 o += '<g class="moon-arcs">' + mOut + '</g>';
+o += '<g class="aurora-slot">' + auroraWave(night) + '</g>';
 if (win) {
 const arcLen = Math.max(1, R_WIN * Math.PI * (win[1] - win[0]) + 2);
 const a0 = dialPt(R_WIN - 5 * u, win[0]), b0 = dialPt(R_WIN + 5 * u, win[0]);
@@ -284,6 +339,7 @@ o += '<g class="win-slot"><path d="' + arcPath(R_WIN, win[0], win[1]) + '" class
 } else {
 o += '<g class="win-slot"><path d="" class="win-idle"/><line class="win-idle win-a"/><line class="win-idle win-b"/></g>';
 }
+o += '<g class="iss-slot">' + issMarkers(night, S, tz, k, u) + '</g>';
 const mf = (night.factors && night.factors.moon) || {};
 if (typeof mf.phase === 'number') {
 o += '<circle cx="' + CX + '" cy="' + (CY - 28) + '" r="23.5" class="moon-rim"/>';
