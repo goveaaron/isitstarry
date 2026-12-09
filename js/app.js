@@ -229,133 +229,116 @@ if (link.getAttribute('href') !== href) link.setAttribute('href', href);
 link.dataset.verdict = icon;
 }
 }
-function say(msg) { const el = $('live'); if (el) el.textContent = msg; }
-function focusQuery() {
-const q = $('q');
-if (q) { q.focus({ preventScroll: true }); q.setSelectionRange(q.value.length, q.value.length); }
+function say(msg){const el=$('live');if(el)el.textContent=msg;}
+function focusQuery(){
+const q=$('q');
+if(q){q.focus({preventScroll:true});q.setSelectionRange(q.value.length,q.value.length);}
 }
-function syncNightSlider(a){const l=document.querySelector('.nights');if(!l)return;const r=l.querySelector('.night.is-open>.row');let b=l.querySelector(':scope>.nights-slider');if(!r){if(b)b.classList.remove('is-ready');return;}if(!b){b=document.createElement('div');b.className='nights-slider';b.setAttribute('aria-hidden','true');l.appendChild(b);}l.classList.add('has-slider');const lr=l.getBoundingClientRect(),rr=r.getBoundingClientRect();if(!rr.width||!rr.height)return;const d=innerWidth>=1000,nt=!a||reducedMotion()||!b.classList.contains('is-ready');if(nt)b.classList.add('no-tx');b.style.cssText='width:'+(d?rr.width:2).toFixed(1)+'px;height:'+(d?2:rr.height).toFixed(1)+'px;transform:translate3d('+(rr.left-lr.left).toFixed(1)+'px,'+((d?rr.bottom-2:rr.top)-lr.top).toFixed(1)+'px,0)';if(nt){void b.offsetWidth;b.classList.add('is-ready');b.classList.remove('no-tx');}else b.classList.add('is-ready');}
+function syncNightSlider(a){const l=document.querySelector('.nights');if(!l)return;const r=l.querySelector('.night.is-open>.row');let b=l.querySelector(':scope>.nights-slider');if(!r){if(b)b.classList.remove('is-ready');return;}if(!b){b=document.createElement('div');b.className='nights-slider';b.setAttribute('aria-hidden','true');l.appendChild(b);}l.classList.add('has-slider');const rw=r.offsetWidth,rh=r.offsetHeight;if(!rw||!rh)return;const d=innerWidth>=1000,nt=!a||reducedMotion()||!b.classList.contains('is-ready');if(nt)b.classList.add('no-tx');b.style.cssText='width:'+(d?rw:2)+'px;height:'+(d?2:rh)+'px;transform:translate3d('+r.offsetLeft+'px,'+(d?r.offsetTop+rh-2:r.offsetTop)+'px,0)';if(nt){void b.offsetWidth;b.classList.add('is-ready');b.classList.remove('no-tx');}else b.classList.add('is-ready');}
 function rollVal(el,fr,to,dur=820){if(!el)return;if(el._r){cancelAnimationFrame(el._r);el._r=0;}const end=()=>{el._r=0;el.classList.remove('is-rolling');el.removeAttribute('data-roll');};if(reducedMotion()||fr===to)return end();const ar=el.querySelector('i')?'→':'',mT=to.match(/^(.*?)(\d{1,2}):(\d{2})(.*)$/),mP=!mT&&to.match(/^(.*?)(\d+)(%.*)$/);if(!mT&&!mP)return end();let fV,tV,dl,fmt;if(mT){tV=((+mT[2]%24)*60+ +mT[3])%1440;const mF=fr&&fr.match(/^(.*?)(\d{1,2}):(\d{2})(.*)$/);fV=mF?((+mF[2]%24)*60+ +mF[3])%1440:(tV-18+1440)%1440;dl=tV-fV;if(dl>720)dl-=1440;if(dl<-720)dl+=1440;fmt=(v)=>{const c=((Math.round(v)%1440)+1440)%1440;return ar+mT[1]+String(Math.floor(c/60)).padStart(2,'0')+':'+String(c%60).padStart(2,'0')+mT[4];};}else{tV=+mP[2];const mF=fr&&fr.match(/^(.*?)(\d+)(%.*)$/);fV=mF?+mF[2]:Math.max(0,tV-14);dl=tV-fV;fmt=(v)=>mP[1]+Math.round(v)+mP[3];}if(!dl)return end();el.classList.add('is-rolling');el.setAttribute('data-roll',fmt(fV));const t0=performance.now(),tk=(n)=>{const p=clamp((n-t0)/dur,0,1);if(p>=1||!el.isConnected)return end();el.setAttribute('data-roll',fmt(fV+dl*(1-Math.pow(1-p,4))));el._r=requestAnimationFrame(tk);};el._r=requestAnimationFrame(tk);}
 function rollSheetOnLoad(rt){const s=rt&&rt.querySelector('.sheet-night');if(!s)return;for(const e of s.querySelectorAll('.base>span,.base>b'))rollVal(e,null,e.textContent,900);for(const e of s.querySelectorAll('.when .time'))rollVal(e,null,e.textContent.replace(/→|\s*to\s*/g,'').trim(),820);}
-function patchSheet(cur, next) {
-cur.className = next.className;
-cur.setAttribute('aria-labelledby', next.getAttribute('aria-labelledby'));
-const oldW = Array.from(cur.querySelectorAll('.when .time')).map((e) => e.textContent.replace(/→|\s*to\s*/g,'').trim());
-const sync = (sel, afterSel) => {
-const a = cur.querySelector(sel), b = next.querySelector(sel);
-if (a && b) {
-if (sel === '.answer') a.id = b.id;
-a.className = b.className;
-a.innerHTML = b.innerHTML;
-} else if (a && !b) {
+function patchSheet(cur,next){
+cur.className=next.className;
+cur.setAttribute('aria-labelledby',next.getAttribute('aria-labelledby'));
+const oldW=Array.from(cur.querySelectorAll('.when .time')).map((e)=>e.textContent.replace(/→|\s*to\s*/g,'').trim());
+const sync=(sel,afterSel)=>{
+const a=cur.querySelector(sel),b=next.querySelector(sel);
+if(a&&b){
+if(sel==='.answer')a.id=b.id;
+a.className=b.className;
+a.innerHTML=b.innerHTML;
+}else if(a&&!b){
 a.remove();
-} else if (!a && b) {
-const ref = cur.querySelector(afterSel);
-if (ref) ref.insertAdjacentElement('afterend', b);
+}else if(!a&&b){
+const ref=cur.querySelector(afterSel);
+if(ref)ref.insertAdjacentElement('afterend',b);
 }
 };
 sync('.meta');
 sync('.answer');
-sync('.when', '.answer');
-sync('.early', '.when, .answer');
+sync('.when','.answer');
+sync('.early','.when, .answer');
 sync('.summary');
 sync('.strap');
-sync('.acts', '.strap');
-sync('.scored', '.acts, .strap');
-const newW = cur.querySelectorAll('.when .time');
-for (let k = 0; k < newW.length; k++) rollVal(newW[k], oldW[k] ?? null, newW[k].textContent.replace(/→|\s*to\s*/g,'').trim(), 780);
-const bCur = cur.querySelector('.base'), bNext = next.querySelector('.base');
-if (bCur && bNext) {
-const cSpans = bCur.querySelectorAll(':scope > span, :scope > b');
-const nSpans = bNext.querySelectorAll(':scope > span, :scope > b');
-if (cSpans.length === nSpans.length) {
-for (let k = 0; k < cSpans.length; k++) {
-const prev = cSpans[k].textContent, nxt = nSpans[k].textContent;
-cSpans[k].textContent = nxt;
-rollVal(cSpans[k], prev, nxt, 820);
+sync('.acts','.strap');
+sync('.scored','.acts, .strap');
+const newW=cur.querySelectorAll('.when .time');
+for(let k=0;k<newW.length;k++)rollVal(newW[k],oldW[k]??null,newW[k].textContent.replace(/→|\s*to\s*/g,'').trim(),780);
+const bCur=cur.querySelector('.base'),bNext=next.querySelector('.base');
+if(bCur&&bNext){
+const cSpans=bCur.querySelectorAll(':scope > span, :scope > b');
+const nSpans=bNext.querySelectorAll(':scope > span, :scope > b');
+if(cSpans.length===nSpans.length){
+for(let k=0;k<cSpans.length;k++){
+const prev=cSpans[k].textContent,nxt=nSpans[k].textContent;
+cSpans[k].textContent=nxt;
+rollVal(cSpans[k],prev,nxt,820);
 }
-} else {
-bCur.innerHTML = bNext.innerHTML;
-}
-}
-const dCur = cur.querySelector('.dial'), dNext = next.querySelector('.dial');
-if (dCur && dNext) {
-dCur.dataset.night = dNext.dataset.night;
-const w = Math.round(dCur.clientWidth);
-if (w) dCur.dataset.key = 'dial|' + w + '|' + dNext.dataset.night;
-for (const attr of ['tabindex', 'role', 'aria-label', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext']) {
-const v = dNext.getAttribute(attr);
-if (v != null) dCur.setAttribute(attr, v); else dCur.removeAttribute(attr);
+}else{
+bCur.innerHTML=bNext.innerHTML;
 }
 }
-}
-function recalibrateDots(fig) {
-const dots = fig._dots;
-if (!dots) return;
-for (let i = 0; i < dots.length; i++) {
-const d = dots[i];
-d.baseR = parseFloat(d.el.getAttribute('r')) || 0.75;
-d.isSpeck = d.el.classList.contains('d-speck');
-d.isOut = d.el.classList.contains('d-out');
-const desired = d.isSpeck ? 2.65 : d.baseR < 1.8 ? 1.48 : 1.18;
-const safeR = Math.max(d.baseR * 1.08, (d.minDist * (1 + LENS_PUSH / LENS_SIGMA * 0.7) - 1.35) / 2);
-d.maxScale = Math.min(desired, safeR / d.baseR);
+const dCur=cur.querySelector('.dial'),dNext=next.querySelector('.dial');
+if(dCur&&dNext){
+dCur.dataset.night=dNext.dataset.night;
+const w=Math.round(dCur.clientWidth);
+if(w)dCur.dataset.key='dial|'+w+'|'+dNext.dataset.night;
+for(const attr of ['tabindex','role','aria-label','aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext']){
+const v=dNext.getAttribute(attr);
+if(v!=null)dCur.setAttribute(attr,v);else dCur.removeAttribute(attr);
 }
 }
-function setTick(el, r, t, u) {
-const a = dialPt(r - 5 * u, t), b = dialPt(r + 5 * u, t);
-el.setAttribute('x1', f(a[0])); el.setAttribute('y1', f(a[1]));
-el.setAttribute('x2', f(b[0])); el.setAttribute('y2', f(b[1]));
 }
-function morphDial(fig, oldNight, newNight, tz, south, dir) {
-const svg = fig && fig.querySelector('.dial-svg');
-if (!svg) return false;
-const dotEls = svg.querySelectorAll('.dots circle');
-const winSlot = svg.querySelector('.win-slot');
-if (!dotEls.length || !winSlot) return false;
-const w = Math.round(fig.clientWidth) || DIAL_W;
-const opts = { south, k: w / 360 };
-const from = fig._morphLive || dialState(oldNight, tz, opts);
-const to = dialState(newNight, tz, opts);
-if (from.dots.length !== dotEls.length || to.dots.length !== dotEls.length) return false;
-if (fig._morphRaf) { cancelAnimationFrame(fig._morphRaf); fig._morphRaf = 0; }
-svg.setAttribute('aria-label', to.label);
-const oldStars = svg.querySelector('.stars');
-if (to.starsHtml) {
-const parser = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-parser.innerHTML = to.starsHtml;
-const nextStars = parser.firstElementChild;
-if (nextStars) {
-if (oldStars) oldStars.replaceWith(nextStars);
-else svg.insertBefore(nextStars, svg.firstChild);
+function recalibrateDots(fig){
+const dots=fig._dots;
+if(!dots)return;
+for(let i=0;i<dots.length;i++){
+const d=dots[i];
+d.baseR=parseFloat(d.el.getAttribute('r'))||0.75;
+d.isSpeck=d.el.classList.contains('d-speck');
+d.isOut=d.el.classList.contains('d-out');
+const desired=d.isSpeck?2.65:d.baseR<1.8?1.48:1.18;
+const safeR=Math.max(d.baseR*1.08,(d.minDist*(1+LENS_PUSH/LENS_SIGMA*0.7)-1.35)/2);
+d.maxScale=Math.min(desired,safeR/d.baseR);
 }
-} else if (oldStars) {
+}
+function setTick(el,r,t,u){
+const a=dialPt(r-5*u,t),b=dialPt(r+5*u,t);
+el.setAttribute('x1',f(a[0]));el.setAttribute('y1',f(a[1]));
+el.setAttribute('x2',f(b[0]));el.setAttribute('y2',f(b[1]));
+}
+function morphDial(fig,oldNight,newNight,tz,south,dir){
+const svg=fig&&fig.querySelector('.dial-svg');
+if(!svg)return false;
+const dotEls=svg.querySelectorAll('.dots circle');
+const winSlot=svg.querySelector('.win-slot');
+if(!dotEls.length||!winSlot)return false;
+const w=Math.round(fig.clientWidth)||DIAL_W;
+const opts={south,k:w/360};
+const from=fig._morphLive||dialState(oldNight,tz,opts);
+const to=dialState(newNight,tz,opts);
+if(from.dots.length!==dotEls.length||to.dots.length!==dotEls.length)return false;
+if(fig._morphRaf){cancelAnimationFrame(fig._morphRaf);fig._morphRaf=0;}
+svg.setAttribute('aria-label',to.label);
+const oldStars=svg.querySelector('.stars');
+if(to.starsHtml){
+const parser=document.createElementNS('http://www.w3.org/2000/svg','svg');
+parser.innerHTML=to.starsHtml;
+const nextStars=parser.firstElementChild;
+if(nextStars){
+if(oldStars)oldStars.replaceWith(nextStars);
+else svg.insertBefore(nextStars,svg.firstChild);
+}
+}else if(oldStars){
 oldStars.remove();
 }
-const mArcs = svg.querySelector('.moon-arcs');
-if (mArcs) {
-let mOut = '';
-for (const sg of to.moonSegs) {
-mOut += '<path d="' + arcPath(GEOM.R_MOON, sg[0], sg[1]) + '" class="moon-arc"/>';
-for (const e of sg) {
-if (e > 0.001 && e < 0.999) {
-const q = dialPt(GEOM.R_MOON, e);
-mOut += '<circle cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" r="' + f(2.5 * to.u) + '" class="moon-end"/>';
-}
-}
-}
-mArcs.innerHTML = mOut;
-}
-const auSlot = svg.querySelector('.aurora-slot');
-if (auSlot) auSlot.innerHTML = to.auroraHtml || '';
-const issSlot = svg.querySelector('.iss-slot');
-if (issSlot) issSlot.innerHTML = to.issHtml || '';
-const winPath = winSlot.querySelector('path');
-const winA = winSlot.querySelector('.win-a');
-const winB = winSlot.querySelector('.win-b');
-const moonEls = svg.querySelectorAll('.moon-dots circle');
-const ease = (x) => (x < 0.5 ? 16 * x * x * x * x * x : 1 - Math.pow(-2 * x + 2, 5) / 2);
-const wFrom=from.win,wTo=to.win,wStart=wFrom||(wTo?[(wTo[0]+wTo[1])/2,(wTo[0]+wTo[1])/2]:null),wEnd=wTo||(wFrom?[(wFrom[0]+wFrom[1])/2,(wFrom[0]+wFrom[1])/2]:null),liveDots=from.dots.map((d)=>({...d})),liveMoon=from.moon.map((m)=>({...m})),liveState={...from,dots:liveDots,moon:liveMoon};
+const mArcs=svg.querySelector('.moon-arcs'),fMS=from.moonSegs||[],tMS=to.moonSegs||[],mPairs=[];
+for(let k=0,n=Math.max(fMS.length,tMS.length);k<n;k++){const a=fMS[k],b=tMS[k];mPairs.push({a,b,s0:a||[(b[0]+b[1])/2,(b[0]+b[1])/2],s1:b||[(a[0]+a[1])/2,(a[0]+a[1])/2]});}
+const auSlot=svg.querySelector('.aurora-slot');if(auSlot)auSlot.innerHTML=to.auroraHtml||'';
+const issSlot=svg.querySelector('.iss-slot');if(issSlot)issSlot.innerHTML=to.issHtml||'';
+const winPath=winSlot.querySelector('path'),winA=winSlot.querySelector('.win-a'),winB=winSlot.querySelector('.win-b'),moonEls=svg.querySelectorAll('.moon-dots circle');
+const ease=(x)=>x<0.5?16*x*x*x*x*x:1-Math.pow(-2*x+2,5)/2;
+const wFrom=from.win,wTo=to.win,wStart=wFrom||(wTo?[(wTo[0]+wTo[1])/2,(wTo[0]+wTo[1])/2]:null),wEnd=wTo||(wFrom?[(wFrom[0]+wFrom[1])/2,(wFrom[0]+wFrom[1])/2]:null),liveDots=from.dots.map((d)=>({...d})),liveMoon=from.moon.map((m)=>({...m})),liveState={...from,dots:liveDots,moon:liveMoon,moonSegs:fMS.map((s)=>[...s])};
 const applyFrame=(elapsed)=>{
 let allDone=elapsed>=1060;
 for(let i=0;i<dotEls.length;i++){
@@ -392,136 +375,149 @@ winA.setAttribute('class','win-idle win-a');winB.setAttribute('class','win-idle 
 }
 if(wp>=1&&wTo){winPath.style.opacity='';winA.style.opacity='';winB.style.opacity='';liveState.win=[...wTo];liveState.hollow=to.hollow;}
 }
-if (moonEls.length && from.moon.length === moonEls.length && to.moon.length === moonEls.length) {
-const mp = clamp(elapsed / 820, 0, 1);
-const me = ease(mp);
-for (let j = 0; j < moonEls.length; j++) {
-const mr = lerp(from.moon[j].r, to.moon[j].r, me);
-moonEls[j].setAttribute('r', mr.toFixed(2));
-liveMoon[j].r = mr;
-if (mp > 0.5) {
-moonEls[j].setAttribute('class', to.moon[j].lit ? 'm-lit' : 'm-dark');
-liveMoon[j].lit = to.moon[j].lit;
+if(mArcs){
+const mp=clamp(elapsed/1020,0,1),me=ease(mp),lSegs=[];let mOut='';
+for(const{a,b,s0,s1}of mPairs){
+const p0=lerp(s0[0],s1[0],me),p1=lerp(s0[1],s1[1],me),op=a&&b?1:b?Math.min(1,me*1.45):Math.max(0,1-me*1.35);
+if((b||mp<1)&&op>0.01&&p1-p0>0.004){
+const os=op<0.99?'" style="opacity:'+op.toFixed(2):'';
+mOut+='<path d="'+arcPath(GEOM.R_MOON,p0,p1)+'" class="moon-arc'+os+'"/>';
+for(const e of [p0,p1])if(e>0.001&&e<0.999){const q=dialPt(GEOM.R_MOON,e);mOut+='<circle cx="'+f(q[0])+'" cy="'+f(q[1])+'" r="'+f(2.5*to.u)+'" class="moon-end'+os+'"/>';}
+lSegs.push([p0,p1]);
+}
+}
+mArcs.innerHTML=mOut;liveState.moonSegs=mp>=1?tMS.map((s)=>[...s]):lSegs;
+}
+if(moonEls.length&&from.moon.length===moonEls.length&&to.moon.length===moonEls.length){
+const mp=clamp(elapsed/820,0,1);
+const me=ease(mp);
+for(let j=0;j<moonEls.length;j++){
+const mr=lerp(from.moon[j].r,to.moon[j].r,me);
+moonEls[j].setAttribute('r',mr.toFixed(2));
+liveMoon[j].r=mr;
+if(mp>0.5){
+moonEls[j].setAttribute('class',to.moon[j].lit?'m-lit':'m-dark');
+liveMoon[j].lit=to.moon[j].lit;
 }
 }
 }
-fig._morphLive = liveState;
+fig._morphLive=liveState;
 return allDone;
 };
-if (reducedMotion() || (newNight && newNight.noData)) {
+if(reducedMotion()||(newNight&&newNight.noData)){
 applyFrame(9999);
-fig._morphLive = to;
+fig._morphLive=to;
 recalibrateDots(fig);
 return true;
 }
 applyFrame(0);
-const t0 = performance.now();
-const step = (now) => {
-const done = applyFrame(now - t0);
-if (!done && fig.isConnected) {
-fig._morphRaf = requestAnimationFrame(step);
-} else {
-fig._morphRaf = 0;
-fig._morphLive = to;
+const t0=performance.now();
+const step=(now)=>{
+const done=applyFrame(now-t0);
+if(!done&&fig.isConnected){
+fig._morphRaf=requestAnimationFrame(step);
+}else{
+fig._morphRaf=0;
+fig._morphLive=to;
 recalibrateDots(fig);
 }
 };
-fig._morphRaf = requestAnimationFrame(step);
+fig._morphRaf=requestAnimationFrame(step);
 return true;
 }
-function pickNight(nextIndex, opts = {}) {
-const fc = S.forecast;
-if (!fc || !fc.nights.length) return;
-const i = clamp(nextIndex, 0, fc.nights.length - 1);
-if (i === S.sel) return;
-const prevIdx = S.sel;
-const dir = i > prevIdx ? 1 : -1;
-S.sel = i;
-const stageEl = $('stage');
-if (!stageEl) { renderMain(false); return; }
-const curSheet = stageEl.querySelector('.sheet-night');
-const fig = curSheet && curSheet.querySelector('.dial');
-const canMorph = !!(curSheet && fig && fig.querySelector('.dial-svg .win-slot'));
-stageEl.dataset.night = String(i);
-stageEl.classList.remove('is-power-on', 'is-step-next', 'is-step-prev', 'is-tx-next', 'is-tx-prev');
+function pickNight(nextIndex,opts={}){
+const fc=S.forecast;
+if(!fc||!fc.nights.length)return;
+const i=clamp(nextIndex,0,fc.nights.length-1);
+if(i===S.sel)return;
+const prevIdx=S.sel;
+const dir=i>prevIdx?1:-1;
+S.sel=i;
+const stageEl=$('stage');
+if(!stageEl){renderMain(false);return;}
+const curSheet=stageEl.querySelector('.sheet-night');
+const fig=curSheet&&curSheet.querySelector('.dial');
+const canMorph=!!(curSheet&&fig&&fig.querySelector('.dial-svg .win-slot'));
+stageEl.dataset.night=String(i);
+stageEl.classList.remove('is-power-on','is-step-next','is-step-prev','is-tx-next','is-tx-prev');
 clearTimeout(stepTimer);
-if (canMorph) {
+if(canMorph){
 clearScan(fig);
-const tmp = document.createElement('div');
-tmp.innerHTML = view.stage(S);
-const nextSheet = tmp.querySelector('.sheet-night');
-if (nextSheet) patchSheet(curSheet, nextSheet);
-const whyCur = $('why'), whyNext = tmp.querySelector('#why');
-if (whyCur && whyNext) {
-whyCur.hidden = whyNext.hidden;
-whyCur.innerHTML = whyNext.innerHTML;
+const tmp=document.createElement('div');
+tmp.innerHTML=view.stage(S);
+const nextSheet=tmp.querySelector('.sheet-night');
+if(nextSheet)patchSheet(curSheet,nextSheet);
+const whyCur=$('why'),whyNext=tmp.querySelector('#why');
+if(whyCur&&whyNext){
+whyCur.hidden=whyNext.hidden;
+whyCur.innerHTML=whyNext.innerHTML;
 }
-const morphed = morphDial(fig, fc.nights[prevIdx], fc.nights[i], fc.location.timezone, fc.location.lat < 0, dir);
-if (!morphed) {
+const morphed=morphDial(fig,fc.nights[prevIdx],fc.nights[i],fc.location.timezone,fc.location.lat<0,dir);
+if(!morphed){
 delete fig.dataset.key;
 drawAll();
-} else if (S.why) {
+}else if(S.why){
 drawAll();
 }
-if (!reducedMotion()) {
+if(!reducedMotion()){
 void stageEl.offsetWidth;
-stageEl.classList.add(dir > 0 ? 'is-tx-next' : 'is-tx-prev');
-stepTimer = setTimeout(() => { stageEl.classList.remove('is-tx-next', 'is-tx-prev'); }, 1180);
+stageEl.classList.add(dir>0?'is-tx-next':'is-tx-prev');
+stepTimer=setTimeout(()=>{stageEl.classList.remove('is-tx-next','is-tx-prev');},1180);
 }
-} else {
-stageEl.innerHTML = view.stage(S);
-if (!reducedMotion()) {
+}else{
+stageEl.innerHTML=view.stage(S);
+if(!reducedMotion()){
 void stageEl.offsetWidth;
-stageEl.classList.add(dir > 0 ? 'is-step-next' : 'is-step-prev');
-stepTimer = setTimeout(() => { stageEl.classList.remove('is-step-next', 'is-step-prev'); }, 1180);
+stageEl.classList.add(dir>0?'is-step-next':'is-step-prev');
+stepTimer=setTimeout(()=>{stageEl.classList.remove('is-step-next','is-step-prev');},1180);
 }
 drawAll();
 }
-for (const li of document.querySelectorAll('.nights > .night')) {
-const btn = li.querySelector('.row[data-index]');
-if (!btn) continue;
-const on = Number(btn.dataset.index) === i;
-li.classList.toggle('is-open', on);
-btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+for(const li of document.querySelectorAll('.nights > .night')){
+const btn=li.querySelector('.row[data-index]');
+if(!btn)continue;
+const on=Number(btn.dataset.index)===i;
+li.classList.toggle('is-open',on);
+btn.setAttribute('aria-pressed',on?'true':'false');
 }
 syncNightSlider(true);
-if (opts.focusStep) {
+if(opts.focusStep){
 const target = stageEl.querySelector('.step-btn[data-dir="' + opts.focusStep + '"]');
-if (target && target.getAttribute('aria-disabled') !== 'true') {
-target.focus({ preventScroll: true });
-} else {
+if(target&&target.getAttribute('aria-disabled')!=='true'){
+target.focus({preventScroll:true});
+}else{
 const alt = stageEl.querySelector('.step-btn:not([aria-disabled="true"])');
-if (alt) alt.focus({ preventScroll: true });
+if(alt)alt.focus({preventScroll:true});
 }
 }
 say(view.spoken(S));
 }
-const LENS_SIGMA = 27;
-const LENS_CUTOFF_SQ = 64 * 64;
-const LENS_INV_2S2 = 1 / (2 * LENS_SIGMA * LENS_SIGMA);
-const LENS_PUSH = 3.2;
-function dialData(fig) {
-const fc = S.forecast;
-if (!fc || !fig) return null;
-const idx = Number(fig.dataset.night);
-const night = idx >= 0 ? fc.nights[idx] : null;
-if (!night || !night.hourly || night.hourly.length < 2 || night.noData || noNight(night)) return null;
-return { night, tz: fc.location.timezone, hourly: night.hourly };
+const LENS_SIGMA=27;
+const LENS_CUTOFF_SQ=64*64;
+const LENS_INV_2S2=1/(2*LENS_SIGMA*LENS_SIGMA);
+const LENS_PUSH=3.2;
+function dialData(fig){
+const fc=S.forecast;
+if(!fc||!fig)return null;
+const idx=Number(fig.dataset.night);
+const night=idx>=0?fc.nights[idx]:null;
+if(!night||!night.hourly||night.hourly.length<2||night.noData||noNight(night))return null;
+return{night,tz:fc.location.timezone,hourly:night.hourly};
 }
-function formatHourReadout(h, tz) {
-const clk = time(h.time, tz);
-const cloud = typeof h.cloud === 'number' && isFinite(h.cloud) ? 'Cloud ' + Math.round(h.cloud) + '%' : 'Cloud –';
-const moon = h.moonUp ? 'Moon up' : 'Moon down';
-return clk + ' · ' + cloud + ' · ' + moon;
+function formatHourReadout(h,tz){
+const clk=time(h.time,tz);
+const cloud=typeof h.cloud==='number'&&isFinite(h.cloud)?'Cloud '+Math.round(h.cloud)+'%':'Cloud –';
+const moon=h.moonUp?'Moon up':'Moon down';
+return clk+' · '+cloud+' · '+moon;
 }
-function ensureDots(fig) {
-const svg = fig.querySelector('.dial-svg');
-if (!svg) return null;
-if (fig._dots && fig._dotsSvg === svg) return fig._dots;
-const dots = [];
-for (const el of svg.querySelectorAll('.dots circle')) {
-const cx = parseFloat(el.getAttribute('cx')) || 0;
-const cy = parseFloat(el.getAttribute('cy')) || 0;
+function ensureDots(fig){
+const svg=fig.querySelector('.dial-svg');
+if(!svg)return null;
+if(fig._dots&&fig._dotsSvg===svg)return fig._dots;
+const dots=[];
+for(const el of svg.querySelectorAll('.dots circle')){
+const cx=parseFloat(el.getAttribute('cx'))||0;
+const cy=parseFloat(el.getAttribute('cy'))||0;
 const baseR = parseFloat(el.getAttribute('r')) || 0.75;
 const isSpeck = el.classList.contains('d-speck');
 const isOut = el.classList.contains('d-out');
