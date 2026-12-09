@@ -4,7 +4,7 @@
    It never touches requests to other sites: weather and place lookups always
    go straight to the network. No push, no background sync. */
 
-const VERSION = 'starry-v5';
+const VERSION = 'starry-v6';
 const SHELL = [
   './', 'index.html', 'extension.html', 'privacy.html', '404.html', 'manifest.webmanifest',
   'css/fonts.css', 'css/tokens.css', 'css/site.css',

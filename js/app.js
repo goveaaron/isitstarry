@@ -130,7 +130,11 @@ else { html = view.loading(S); state = 'loading'; }
 main.innerHTML = html;
 document.documentElement.dataset.state = state;
 drawAll();
-if (S.draw && !reducedMotion()) schedulePowerCleanup();
+syncNightSlider(false);
+if (S.draw && !reducedMotion()) {
+schedulePowerCleanup();
+rollSheetOnLoad(main);
+}
 if (refocus) {
 const el = main.querySelector(refocus);
 if (el) { el.focus({ preventScroll: true }); if (el.id === 'q') el.setSelectionRange(el.value.length, el.value.length); }
@@ -146,7 +150,7 @@ const st = $('stage');
 if (st) st.classList.remove('is-power-on');
 const wk = document.querySelector('.week.is-power-on');
 if (wk) wk.classList.remove('is-power-on');
-}, 1850);
+}, 2500);
 }
 let meteorTimer = 0;
 function scheduleMeteor() {
@@ -230,9 +234,13 @@ function focusQuery() {
 const q = $('q');
 if (q) { q.focus({ preventScroll: true }); q.setSelectionRange(q.value.length, q.value.length); }
 }
+function syncNightSlider(a){const l=document.querySelector('.nights');if(!l)return;const r=l.querySelector('.night.is-open>.row');let b=l.querySelector(':scope>.nights-slider');if(!r){if(b)b.classList.remove('is-ready');return;}if(!b){b=document.createElement('div');b.className='nights-slider';b.setAttribute('aria-hidden','true');l.appendChild(b);}l.classList.add('has-slider');const lr=l.getBoundingClientRect(),rr=r.getBoundingClientRect();if(!rr.width||!rr.height)return;const d=innerWidth>=1000,nt=!a||reducedMotion()||!b.classList.contains('is-ready');if(nt)b.classList.add('no-tx');b.style.cssText='width:'+(d?rr.width:2).toFixed(1)+'px;height:'+(d?2:rr.height).toFixed(1)+'px;transform:translate3d('+(rr.left-lr.left).toFixed(1)+'px,'+((d?rr.bottom-2:rr.top)-lr.top).toFixed(1)+'px,0)';if(nt){void b.offsetWidth;b.classList.add('is-ready');b.classList.remove('no-tx');}else b.classList.add('is-ready');}
+function rollVal(el,fr,to,dur=820){if(!el)return;if(el._r){cancelAnimationFrame(el._r);el._r=0;}const end=()=>{el._r=0;el.classList.remove('is-rolling');el.removeAttribute('data-roll');};if(reducedMotion()||fr===to)return end();const ar=el.querySelector('i')?'→':'',mT=to.match(/^(.*?)(\d{1,2}):(\d{2})(.*)$/),mP=!mT&&to.match(/^(.*?)(\d+)(%.*)$/);if(!mT&&!mP)return end();let fV,tV,dl,fmt;if(mT){tV=((+mT[2]%24)*60+ +mT[3])%1440;const mF=fr&&fr.match(/^(.*?)(\d{1,2}):(\d{2})(.*)$/);fV=mF?((+mF[2]%24)*60+ +mF[3])%1440:(tV-18+1440)%1440;dl=tV-fV;if(dl>720)dl-=1440;if(dl<-720)dl+=1440;fmt=(v)=>{const c=((Math.round(v)%1440)+1440)%1440;return ar+mT[1]+String(Math.floor(c/60)).padStart(2,'0')+':'+String(c%60).padStart(2,'0')+mT[4];};}else{tV=+mP[2];const mF=fr&&fr.match(/^(.*?)(\d+)(%.*)$/);fV=mF?+mF[2]:Math.max(0,tV-14);dl=tV-fV;fmt=(v)=>mP[1]+Math.round(v)+mP[3];}if(!dl)return end();el.classList.add('is-rolling');el.setAttribute('data-roll',fmt(fV));const t0=performance.now(),tk=(n)=>{const p=clamp((n-t0)/dur,0,1);if(p>=1||!el.isConnected)return end();el.setAttribute('data-roll',fmt(fV+dl*(1-Math.pow(1-p,4))));el._r=requestAnimationFrame(tk);};el._r=requestAnimationFrame(tk);}
+function rollSheetOnLoad(rt){const s=rt&&rt.querySelector('.sheet-night');if(!s)return;for(const e of s.querySelectorAll('.base>span,.base>b'))rollVal(e,null,e.textContent,900);for(const e of s.querySelectorAll('.when .time'))rollVal(e,null,e.textContent.replace(/→|\s*to\s*/g,'').trim(),820);}
 function patchSheet(cur, next) {
 cur.className = next.className;
 cur.setAttribute('aria-labelledby', next.getAttribute('aria-labelledby'));
+const oldW = Array.from(cur.querySelectorAll('.when .time')).map((e) => e.textContent.replace(/→|\s*to\s*/g,'').trim());
 const sync = (sel, afterSel) => {
 const a = cur.querySelector(sel), b = next.querySelector(sel);
 if (a && b) {
@@ -254,12 +262,18 @@ sync('.summary');
 sync('.strap');
 sync('.acts', '.strap');
 sync('.scored', '.acts, .strap');
+const newW = cur.querySelectorAll('.when .time');
+for (let k = 0; k < newW.length; k++) rollVal(newW[k], oldW[k] ?? null, newW[k].textContent.replace(/→|\s*to\s*/g,'').trim(), 780);
 const bCur = cur.querySelector('.base'), bNext = next.querySelector('.base');
 if (bCur && bNext) {
 const cSpans = bCur.querySelectorAll(':scope > span, :scope > b');
 const nSpans = bNext.querySelectorAll(':scope > span, :scope > b');
 if (cSpans.length === nSpans.length) {
-for (let k = 0; k < cSpans.length; k++) cSpans[k].textContent = nSpans[k].textContent;
+for (let k = 0; k < cSpans.length; k++) {
+const prev = cSpans[k].textContent, nxt = nSpans[k].textContent;
+cSpans[k].textContent = nxt;
+rollVal(cSpans[k], prev, nxt, 820);
+}
 } else {
 bCur.innerHTML = bNext.innerHTML;
 }
@@ -340,83 +354,46 @@ const winPath = winSlot.querySelector('path');
 const winA = winSlot.querySelector('.win-a');
 const winB = winSlot.querySelector('.win-b');
 const moonEls = svg.querySelectorAll('.moon-dots circle');
-const ease = (x) => 1 - Math.pow(1 - x, 3);
-const wFrom = from.win;
-const wTo = to.win;
-const wStart = wFrom || (wTo ? [(wTo[0] + wTo[1]) / 2, (wTo[0] + wTo[1]) / 2] : null);
-const wEnd = wTo || (wFrom ? [(wFrom[0] + wFrom[1]) / 2, (wFrom[0] + wFrom[1]) / 2] : null);
-const liveDots = from.dots.map((d) => ({ ...d }));
-const liveMoon = from.moon.map((m) => ({ ...m }));
-const liveState = { ...from, dots: liveDots, moon: liveMoon };
-const applyFrame = (elapsed) => {
-let allDone = elapsed >= 520;
-for (let i = 0; i < dotEls.length; i++) {
-const a = from.dots[i], b = to.dots[i];
-const colOrder = dir >= 0 ? b.col : (GEOM.COLS - 1 - b.col);
-const p = clamp((elapsed - colOrder * 2.5) / 420, 0, 1);
-if (p < 1) allDone = false;
-const e = ease(p);
-const r = lerp(a.r, b.r, e);
-const el = dotEls[i];
-el.setAttribute('r', r.toFixed(2));
-liveDots[i].r = r;
-const opA = a.out ? 0.42 : 1, opB = b.out ? 0.42 : 1;
-if (p < 1) {
-const useB = (a.speck && !b.speck) ? p > 0.14 : (!a.speck && b.speck) ? p > 0.86 : b.hollow ? true : p > 0.5;
-const src = useB ? b : a;
-const cls = src.speck ? 'd-speck' : (src.hollow ? 'd-hollow' : 'd-dot');
-if (el.getAttribute('class') !== cls) el.setAttribute('class', cls);
-el.style.opacity = lerp(opA, opB, e).toFixed(2);
-} else {
-const cls = b.speck ? 'd-speck' : (b.hollow ? 'd-hollow' : 'd-dot') + (b.out ? ' d-out' : '');
-el.setAttribute('class', cls);
-el.style.opacity = '';
-liveDots[i] = { ...b };
+const ease = (x) => (x < 0.5 ? 16 * x * x * x * x * x : 1 - Math.pow(-2 * x + 2, 5) / 2);
+const wFrom=from.win,wTo=to.win,wStart=wFrom||(wTo?[(wTo[0]+wTo[1])/2,(wTo[0]+wTo[1])/2]:null),wEnd=wTo||(wFrom?[(wFrom[0]+wFrom[1])/2,(wFrom[0]+wFrom[1])/2]:null),liveDots=from.dots.map((d)=>({...d})),liveMoon=from.moon.map((m)=>({...m})),liveState={...from,dots:liveDots,moon:liveMoon};
+const applyFrame=(elapsed)=>{
+let allDone=elapsed>=1060;
+for(let i=0;i<dotEls.length;i++){
+const a=from.dots[i],b=to.dots[i],colOrder=dir>=0?b.col:(GEOM.COLS-1-b.col),p=clamp((elapsed-colOrder*5.8)/820,0,1);
+if(p<1)allDone=false;
+const e=ease(p),r=lerp(a.r,b.r,e),el=dotEls[i];
+el.setAttribute('r',r.toFixed(2));liveDots[i].r=r;
+const opA=a.out?0.42:1,opB=b.out?0.42:1;
+if(p<1){
+const src=((a.speck&&!b.speck)?p>0.14:(!a.speck&&b.speck)?p>0.86:b.hollow?true:p>0.5)?b:a;
+const cls=src.speck?'d-speck':(src.hollow?'d-hollow':'d-dot');
+if(el.getAttribute('class')!==cls)el.setAttribute('class',cls);
+el.style.opacity=lerp(opA,opB,e).toFixed(3);
+}else{
+el.setAttribute('class',b.speck?'d-speck':(b.hollow?'d-hollow':'d-dot')+(b.out?' d-out':''));
+el.style.opacity='';liveDots[i]={...b};
 }
 }
-if (winPath && winA && winB && wStart && wEnd) {
-const wp = clamp(elapsed / 500, 0, 1);
-const we = ease(wp);
-const a0 = lerp(wStart[0], wEnd[0], we);
-const a1 = lerp(wStart[1], wEnd[1], we);
-const activeWin = !!(wTo || wp < 1);
-if (activeWin && a1 - a0 > 0.002) {
-const isHollow = wp < 0.5 ? (wFrom ? from.hollow : to.hollow) : (wTo ? to.hollow : from.hollow);
+if(winPath&&winA&&winB&&wStart&&wEnd){
+const wp=clamp(elapsed/1020,0,1),we=ease(wp),a0=lerp(wStart[0],wEnd[0],we),a1=lerp(wStart[1],wEnd[1],we);
+if((wTo||wp<1)&&a1-a0>0.002){
+const isHollow=wp<0.5?(wFrom?from.hollow:to.hollow):(wTo?to.hollow:from.hollow);
 const cls=(wTo?'win':'win-out')+(isHollow?' win-unsure':'');
-if (winPath.getAttribute('class') !== cls) winPath.setAttribute('class', cls);
-winPath.setAttribute('d', arcPath(GEOM.R_WIN, a0, a1));
-winPath.style.strokeDasharray = '';
-winPath.style.strokeDashoffset = '';
-const wOp = wFrom && wTo ? 1 : wTo ? we : 1 - we;
-winPath.style.opacity = wOp.toFixed(2);
-winA.setAttribute('class', 'win-end win-a');
-winB.setAttribute('class', 'win-end win-b');
-setTick(winA, GEOM.R_WIN, a0, to.u);
-setTick(winB, GEOM.R_WIN, a1, to.u);
-winA.style.opacity = wOp.toFixed(2);
-winB.style.opacity = wOp.toFixed(2);
-liveState.win = [a0, a1];
-liveState.hollow = isHollow;
-} else if (!wTo && wp >= 1) {
-winPath.setAttribute('class', 'win-idle');
-winPath.setAttribute('d', '');
-winPath.style.opacity = '';
-winA.setAttribute('class', 'win-idle win-a');
-winB.setAttribute('class', 'win-idle win-b');
-winA.style.opacity = '';
-winB.style.opacity = '';
-liveState.win = null;
+if(winPath.getAttribute('class')!==cls)winPath.setAttribute('class',cls);
+winPath.setAttribute('d',arcPath(GEOM.R_WIN,a0,a1));
+winPath.style.strokeDasharray='';winPath.style.strokeDashoffset='';
+const wOp=(wFrom&&wTo?1:wTo?Math.min(1,we*1.45):Math.max(0,1-we*1.35)).toFixed(3);
+winPath.style.opacity=wOp;winA.setAttribute('class','win-end win-a');winB.setAttribute('class','win-end win-b');
+setTick(winA,GEOM.R_WIN,a0,to.u);setTick(winB,GEOM.R_WIN,a1,to.u);
+winA.style.opacity=wOp;winB.style.opacity=wOp;liveState.win=[a0,a1];liveState.hollow=isHollow;
+}else if(!wTo&&wp>=1){
+winPath.setAttribute('class','win-idle');winPath.setAttribute('d','');winPath.style.opacity='';
+winA.setAttribute('class','win-idle win-a');winB.setAttribute('class','win-idle win-b');winA.style.opacity='';winB.style.opacity='';liveState.win=null;
 }
-if (wp >= 1 && wTo) {
-winPath.style.opacity = '';
-winA.style.opacity = '';
-winB.style.opacity = '';
-liveState.win = [...wTo];
-liveState.hollow = to.hollow;
-}
+if(wp>=1&&wTo){winPath.style.opacity='';winA.style.opacity='';winB.style.opacity='';liveState.win=[...wTo];liveState.hollow=to.hollow;}
 }
 if (moonEls.length && from.moon.length === moonEls.length && to.moon.length === moonEls.length) {
-const mp = clamp(elapsed / 420, 0, 1);
+const mp = clamp(elapsed / 820, 0, 1);
 const me = ease(mp);
 for (let j = 0; j < moonEls.length; j++) {
 const mr = lerp(from.moon[j].r, to.moon[j].r, me);
@@ -489,14 +466,14 @@ drawAll();
 if (!reducedMotion()) {
 void stageEl.offsetWidth;
 stageEl.classList.add(dir > 0 ? 'is-tx-next' : 'is-tx-prev');
-stepTimer = setTimeout(() => { stageEl.classList.remove('is-tx-next', 'is-tx-prev'); }, 760);
+stepTimer = setTimeout(() => { stageEl.classList.remove('is-tx-next', 'is-tx-prev'); }, 1180);
 }
 } else {
 stageEl.innerHTML = view.stage(S);
 if (!reducedMotion()) {
 void stageEl.offsetWidth;
 stageEl.classList.add(dir > 0 ? 'is-step-next' : 'is-step-prev');
-stepTimer = setTimeout(() => { stageEl.classList.remove('is-step-next', 'is-step-prev'); }, 760);
+stepTimer = setTimeout(() => { stageEl.classList.remove('is-step-next', 'is-step-prev'); }, 1180);
 }
 drawAll();
 }
@@ -507,6 +484,7 @@ const on = Number(btn.dataset.index) === i;
 li.classList.toggle('is-open', on);
 btn.setAttribute('aria-pressed', on ? 'true' : 'false');
 }
+syncNightSlider(true);
 if (opts.focusStep) {
 const target = stageEl.querySelector('.step-btn[data-dir="' + opts.focusStep + '"]');
 if (target && target.getAttribute('aria-disabled') !== 'true') {
@@ -1101,7 +1079,7 @@ pickNight(S.sel + (dx < 0 ? 1 : -1));
 }
 }, { passive: true });
 let resizeW = innerWidth;
-addEventListener('resize', () => { if (innerWidth !== resizeW) { resizeW = innerWidth; queueDraw(); } });
+addEventListener('resize', () => { if (innerWidth !== resizeW) { resizeW = innerWidth; queueDraw(); syncNightSlider(false); } });
 addEventListener('online', () => { if (S.place && S.error) { S.error = null; load(); } });
 function tickAge() {
 const up = $('updated');

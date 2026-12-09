@@ -119,30 +119,29 @@ out += '<line class="st-link" style="--clen:' + f(len) + ';--li:' + (linkIdx++) 
 '" x1="' + f(x1) + '" y1="' + f(y1) + '" x2="' + f(x2) + '" y2="' + f(y2) + '"/>';
 }
 }
-pts.forEach(([x, y, w], idx) => {
-const ringR = 3.8 + w * 1.3;
-const dotR = 0.85 + w * 0.42;
-const dur = (2.8 + rnd() * 2.4).toFixed(1);
-const del = (rnd() * 3.2).toFixed(1);
-const si = (idx * 0.14).toFixed(2);
+pts.forEach(([x, y, w]) => {
+const ringR = 3.8 + w * 1.4, dotR = 0.9 + w * 0.48;
+const dur = (3.2 + rnd() * 2.8).toFixed(1), del = (rnd() * 3.8).toFixed(1), si = (0.12 + rnd() * 1.48).toFixed(2);
 out += '<g class="st-bright st-tw" style="--sd:' + dur + 's;--sl:' + del + 's;--si:' + si + 's">' +
 '<circle class="st-ring" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(ringR) + '"/>' +
 '<circle class="st-core" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(dotR) + '"/></g>';
 });
 let placed = 0;
-for (let tries = 0; tries < 110 && placed < 34; tries++) {
-const x = 8 + rnd() * (DIAL_W - 16);
-const y = 6 + rnd() * (DIAL_H - 22);
+for (let tries = 0; tries < 140 && placed < 44; tries++) {
+const x = 8 + rnd() * (DIAL_W - 16), y = 6 + rnd() * (DIAL_H - 22);
 const dCenter = Math.hypot(x - CX, CY - y);
-const inOuterSky = dCenter > R_TICK + 18;
-const inInnerArch = dCenter > 30 && dCenter < R0 - 7 && Math.hypot(x - CX, (CY - 28) - y) > 27;
-if (!inOuterSky && !inInnerArch) continue;
-const r = 0.55 + rnd() * 0.48;
-const tw = placed % 5 !== 0 ? ' st-tw' : '';
-const dur = (2.6 + rnd() * 2.9).toFixed(1);
-const del = (rnd() * 4.0).toFixed(1);
-const si = (0.08 + rnd() * 0.95).toFixed(2);
-out += '<circle class="st-dim' + tw + '" style="--sd:' + dur + 's;--sl:' + del + 's;--si:' + si + 's" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r) + '"/>';
+if (!(dCenter > R_TICK + 18) && !(dCenter > 30 && dCenter < R0 - 7 && Math.hypot(x - CX, (CY - 28) - y) > 27)) continue;
+const hi = placed % 7 === 0, r = hi ? 0.94 + rnd() * 0.34 : 0.44 + rnd() * 0.44;
+const tw = placed % 4 ? ' st-tw' : '', dur = (2.8 + rnd() * 3.6).toFixed(1), del = (rnd() * 4.8).toFixed(1);
+const si = (0.04 + Math.pow(rnd(), 1.2) * 1.72).toFixed(2), op = hi ? '0.88' : (0.34 + rnd() * 0.38).toFixed(2);
+if (hi && placed < 15) {
+const g = 3.2;
+out += '<g class="st-dim' + tw + '" style="--sd:' + dur + 's;--sl:' + del + 's;--si:' + si + 's;--so:' + op + '">' +
+'<path class="st-glint" d="M' + f(x - g) + ' ' + f(y) + 'H' + f(x + g) + 'M' + f(x) + ' ' + f(y - g) + 'V' + f(y + g) + '"/>' +
+'<circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r) + '"/></g>';
+} else {
+out += '<circle class="st-dim' + tw + '" style="--sd:' + dur + 's;--sl:' + del + 's;--si:' + si + 's;--so:' + op + '" cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r) + '"/>';
+}
 placed++;
 }
 if (vis >= 0.25) {
