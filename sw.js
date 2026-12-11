@@ -4,11 +4,11 @@
    It never touches requests to other sites: weather and place lookups always
    go straight to the network. No push, no background sync. */
 
-const VERSION = 'starry-v6';
+const VERSION = 'starry-v8';
 const SHELL = [
-  './', 'index.html', 'extension.html', 'privacy.html', '404.html', 'manifest.webmanifest',
+  './', 'index.html', 'remote.html', 'extension.html', 'privacy.html', '404.html', 'manifest.webmanifest',
   'css/fonts.css', 'css/tokens.css', 'css/site.css',
-  'js/theme.js', 'js/app.js', 'js/view.js', 'js/draw.js', 'js/util.js', 'js/calendar.js', 'js/share.js',
+  'js/theme.js', 'js/app.js', 'js/view.js', 'js/draw.js', 'js/util.js', 'js/calendar.js', 'js/share.js', 'js/remote.js',
   /* ENGINE */ 'engine/astro.js', 'engine/aurora.js', 'engine/errors.js', 'engine/geocode.js', 'engine/index.js', 'engine/passes.js', 'engine/score.js', 'engine/targets.js', 'engine/validate.js', 'engine/weather.js', /* /ENGINE */
   'fonts/Geist.woff2', 'fonts/GeistMono.woff2',
   'icons/perfect.svg', 'icons/nearly.svg', 'icons/promising.svg', 'icons/poor.svg', 'icons/unknown.svg',
